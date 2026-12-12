@@ -1,0 +1,471 @@
+# Plain names of the switches shown in the settings screens: switch short name <TAB> English <TAB> Russian
+# [<TAB> English tooltip <TAB> Russian tooltip, for switches on the "Maybe same as vanilla" page].
+# tools/gen_options.py writes them into the language files.
+AmbientParticleSkip	Fewer biome checks for ambient particles	Меньше проверок биома для фоновых частиц
+AsyncChunkSave	Background chunk saving	Сохранение чанков в фоне
+AsyncChunkSaveStorage	Background saving: safe reads	Фоновое сохранение: безопасное чтение
+lab.asyncsave.listeners	Background saving: save event handlers	Фоновое сохранение: обработчики событий
+BlockCollisionMemo	Remember block collisions	Память столкновений с блоками
+BlockCollisionsFast	Faster block collisions	Быстрые столкновения с блоками
+BlockMeshMemo	Remember block shading	Память освещения граней блоков
+BlockMeshDirty	Block shading: mark changed sections	Освещение граней: отметка изменённых секций
+BrainFlat	Faster villager and mob brains	Быстрый ИИ жителей и мобов
+BulkDataArrays	No throwaway arrays in vertex writes	Без лишних массивов при записи вершин
+ChunkCacheClear	Chunk lookup cache: clearing	Кэш поиска чанков: очистка
+ChunkCache	Chunk lookup cache	Кэш поиска чанков
+ChunkMultiDraw	Draw terrain in batches	Отрисовка ландшафта пакетами
+lab.gpu.framesInFlight.auto	Frames in flight: automatic	Очередь кадров: автоматически
+ChunkSection	Terrain batches: free section memory	Пакеты ландшафта: освобождение памяти
+ChunkShaderPatch	Terrain batches: shader support	Пакеты ландшафта: поддержка шейдеров
+ChunkTickMemoChunk	Chunk ticking checks: stored answer	Проверка тиков чанка: сохранённый ответ
+ChunkTickMemoEpoch	Chunk ticking checks: change tracking	Проверка тиков чанка: отслеживание изменений
+ChunkTickMemo	Faster chunk ticking checks	Быстрая проверка тикающих чанков
+ChunkUpload	Terrain batches: mesh upload	Пакеты ландшафта: загрузка мешей
+UploadBind	Terrain batches: fewer binds	Пакеты ландшафта: меньше переключений
+LazyChunkBuffer	Create terrain buffers when needed	Буферы ландшафта по необходимости
+LazyChunkBufferArea	Terrain buffers: view area setup	Буферы ландшафта: построение области обзора
+ClientBiomeMemo	Remember biomes for sky and fog colour	Память биомов для цвета неба и тумана
+ClientChunkCacheBiome	Biome memory: reset on chunk changes	Память биомов: сброс при изменении чанков
+ClientEventSite	Faster events: client side	Быстрые события: клиент
+ClientLightAsync	Light updates in the background	Обновление света в фоне
+ClientLightCallback	Background light: change notices	Фоновый свет: уведомления об изменениях
+ClientLightJoin	Background light: safe waiting	Фоновый свет: безопасное ожидание
+CondWake	Wake threads only when needed	Будить потоки только при необходимости
+CubeShape	Faster full-block collisions	Быстрые столкновения с целыми блоками
+CubicSampler	Faster fog and sky colour blur	Быстрое смешивание цвета неба и тумана
+EntityBatch	Draw entities in batches	Отрисовка сущностей пакетами
+EntityBoxIndex	Entity hitbox index	Индекс хитбоксов сущностей
+EntityCollideMemo	Remember movement collisions	Память столкновений при движении
+EntityCollisionMemo	Movement collision memory slot	Ячейка памяти столкновений
+EntityCollisionSkip	Skip impossible entity collisions	Пропуск невозможных столкновений сущностей
+EntityCullNoAlloc	Leaner entity visibility check	Проверка видимости сущностей без мусора
+EntityLightNoAlloc	Leaner entity light lookup	Свет сущностей без мусора
+EntitySectionCollidable	Count collidable entities per section	Счётчик твёрдых сущностей в секции
+EntitySectionIndex	Spatial index for crowded areas	Пространственный индекс для толп
+EntitySectionIter	Faster entity list walking	Быстрый обход списков сущностей
+EntitySectionKey	Entity section positions	Позиции секций сущностей
+EntitySectionScan	Faster entity searches	Быстрый поиск сущностей
+EntitySleep	Idle entities rest	Сон бездействующих сущностей
+EntityStorageCollidable	Faster "is anything solid here" checks	Быстрая проверка «есть ли тут преграда»
+EventSite	Faster Forge events	Быстрые события Forge
+FluidSpread	Faster flowing fluids	Быстрое растекание жидкостей
+FrameGarbage	Less memory churn each frame	Меньше мусора в памяти за кадр
+GenScoutBeard	Measure: structure terrain blending	Замер: подгонка ландшафта под структуры
+GenScoutFluid	Measure: underground water	Замер: подземные воды
+GenScoutPerlin	Measure: terrain noise	Замер: шум ландшафта
+GenScoutSurface	Measure: surface height search	Замер: поиск высоты поверхности
+GeoCubes	Animated models: parts from video memory	Анимированные модели: части из видеопамяти
+GeoModelWorker	Animated models: safe setup on workers	Анимированные модели: безопасная подготовка в потоках
+GeoParallel	Draw animated models on several threads	Анимированные модели в нескольких потоках
+GeoParts	Animated models drawn from video memory	Анимированные модели из видеопамяти
+GeoTextureDims	Animated models: texture size cache	Анимированные модели: кэш размеров текстур
+GoalSelector	Leaner mob goal selection	Выбор целей мобов без мусора
+ItemFrameOffset	Faster item frames	Быстрые рамки для предметов
+ItemGpu	Draw items from video memory	Предметы из видеопамяти
+QuadGpu	Draw block-entity models from video memory	Модели блок-сущностей из видеопамяти
+KeyframeJournal	Animated models: keyframe events in order	Анимированные модели: события кадров по порядку
+LabPools	Replace the game's thread pools	Замена пулов потоков игры
+LightLayerCache	Light data lookup cache	Кэш поиска данных освещения
+LightRecipeVerify	Measure: shader light check	Замер: проверка шейдерного света
+LightScoutAo	Measure: smooth lighting faces	Замер: грани с мягким освещением
+LightScoutFlat	Measure: flat lighting faces	Замер: грани с плоским освещением
+LightScoutFluid	Measure: fluid lighting	Замер: освещение жидкостей
+LightScout	Measure: section lighting	Замер: освещение секций
+LightTiming	Measure: light engine time	Замер: время движка освещения
+MailboxBatch	Run queued tasks in groups	Задачи из очереди группами
+MainReactor	Server thread sleeps until there is work	Серверный поток спит, пока нет работы
+MainReactorLight	Light updates wake the server	Обновления света будят сервер
+MainReactorLightNotify	Light change notices in one task	Уведомления о свете одной задачей
+MainReactorScoutLoop	Measure: missed wake-ups in the loop	Замер: пропущенные пробуждения в цикле
+MainReactorScout	Measure: missed wake-ups	Замер: пропущенные пробуждения
+MainReactorServer	Idle server sleeps between ticks	Сервер спит между тиками
+ModelPartIter	Faster model part drawing	Быстрая отрисовка частей моделей
+ModelPartQuat	Faster model rotations	Быстрые повороты моделей
+MolangActor	Animation formulas: per-entity state	Формулы анимаций: состояние на сущность
+AnimStream	Read animation files piece by piece	Чтение файлов анимаций по частям
+MolangJit	Compile animation formulas	Компиляция формул анимаций
+MolangVariable	Animation formulas: safe variables	Формулы анимаций: безопасные переменные
+NeighborNotifySkip	Skip useless neighbour updates	Пропуск пустых обновлений соседей
+NeighborQueue	Leaner block update queue	Очередь обновлений блоков без мусора
+NeighborReact	Skip blocks that ignore updates	Пропуск блоков, не реагирующих на обновления
+NeighborReactState	Block reaction cache	Кэш реакций блоков
+ForgeBus	Faster Forge event dispatch	Быстрая рассылка событий Forge
+EarlyAnswers	Answer the player before the tick ends	Ответ игроку до конца тика
+StallHeartbeat	Keep connection alive during stalls	Связь не рвётся при подвисаниях
+NetBulk	Send large server data only once	Большие данные сервера отправляются один раз
+NetCoalesce	Compress packets together	Сжатие пакетов вместе
+NetReactor	Send packets in batches	Отправка пакетов пачками
+NetReactorConnection	Batched sends per connection	Пакетная отправка по соединениям
+NetReactorTick	Send at the end of each tick	Отправка в конце тика
+NetReactorWait	Send before the server sleeps	Отправка перед сном сервера
+NetFlushLater	Delay network flushes	Отложенный сброс сети
+OverworldFog	Faster overworld fog colour	Быстрый цвет тумана в обычном мире
+ParallelEntities	Draw entities on several threads	Сущности рисуются в нескольких потоках
+ParallelReload	Entity threads follow resource reloads	Потоки сущностей обновляются при перезагрузке ресурсов
+SkullSetShare	Share head models between threads	Общие модели голов между потоками
+ItemRendererSetBewlr	Safe special item models on threads	Особые модели предметов в потоках
+PartBatch	Batch model parts	Пакетная отрисовка частей моделей
+HoldEntityBuffering	Keep batching when shaders are off	Пакетная отрисовка без шейдерпака
+PartDraw	Model batches: draw	Пакеты моделей: отрисовка
+PartFrame	Model batches: end of frame	Пакеты моделей: конец кадра
+PartType	Model batches: render type	Пакеты моделей: тип отрисовки
+PersistentPools	Keep worker threads alive	Рабочие потоки не пересоздаются
+PoiColumn	Faster villager workplace searches	Быстрый поиск рабочих мест жителями
+PoseStackPool	Reuse drawing transforms	Повторное использование матриц отрисовки
+ReactorChunkLoad	Fewer thread hops when loading chunks	Меньше переключений потоков при загрузке чанков
+ReactorExecutor	Server uses spare time for chunk work	Сервер занимается чанками в свободное время
+ReactorFull	Spread chunk finishing over ticks	Доделка чанков распределяется по тикам
+ReactorMainDrain	Run chunk work while idle	Работа с чанками в простое
+ReactorReadJournal	Read saved chunks on worker threads	Чтение сохранённых чанков в потоках
+ReactorTick	Chunk work follows tick time	Работа с чанками подстраивается под тик
+RenderCallJournal	Defer graphics calls from threads	Отложенные графические вызовы из потоков
+SamplerUnitDedupe	Fewer repeated shader settings	Меньше повторных настроек шейдера
+ScoutBlockEntity	Measure: block entity ticks	Замер: тики блок-сущностей
+ScoutChunk	Measure: block reads and writes	Замер: чтение и запись блоков
+ScoutEffects	Measure: tick side effects	Замер: побочные эффекты тика
+ScoutEntity	Measure: new entities	Замер: новые сущности
+ScoutLevel	Measure: world tick parts	Замер: части тика мира
+ScoutMisc	Measure: entity queries	Замер: запросы сущностей
+ScoutRandom	Measure: random number use	Замер: случайные числа
+ScoutRemove	Measure: entity removal	Замер: удаление сущностей
+SectionLayerMask	Faster empty terrain layer check	Быстрая проверка пустых слоёв ландшафта
+SectionLists	Shorter terrain draw lists	Короткие списки отрисовки ландшафта
+SectionModCount	Count changes per chunk section	Счётчик изменений секций
+SectionStorageIndex	Index of saved point data	Индекс сохранённых точек интереса
+ShaderLightChunkCache	Light on graphics card: light changes	Свет на видеокарте: изменения
+ShaderLightCompile	Light on graphics card: building sections	Свет на видеокарте: построение секций
+ShaderLightFluid	Light on graphics card: fluids	Свет на видеокарте: жидкости
+ShaderLightFrame	Light on graphics card: per frame refresh	Свет на видеокарте: обновление за кадр
+ShaderLightMesh	Light on graphics card: terrain meshes	Свет на видеокарте: меши ландшафта
+ShaderLight	Terrain light on the graphics card	Свет ландшафта на видеокарте
+ShaderLightTranslucent	Light on graphics card: translucent blocks	Свет на видеокарте: прозрачные блоки
+ShaderSamplerCache	Remember shader texture slots	Память текстурных слотов шейдера
+ShapeCache	Faster block collision shapes	Быстрые формы столкновения блоков
+SignalPath	Faster redstone signals	Быстрые редстоун-сигналы
+SignalProofState	Redstone signal block flags	Признаки блоков для редстоуна
+Sleep	Idle machines and block entities rest	Сон бездействующих механизмов
+lab.sleep.ObservedModSleep	Let observed mod machines rest	Сон механизмов модов по наблюдению
+SpriteInterpolate	Faster animated texture blending	Быстрое смешивание кадров текстур
+lab.analysis.running	Analyse code while playing	Анализ кода во время игры
+StructurePlaceLock	Safe structure placement on threads	Безопасная постройка структур в потоках
+TagCache	Faster tag checks	Быстрые проверки тегов
+TextureIdWorker	Texture handles from worker threads	Номера текстур из рабочих потоков
+TextureRegisterWorker	Register textures from worker threads	Регистрация текстур из рабочих потоков
+TickMemo	Faster block entity tick checks	Быстрая проверка тиков блок-сущностей
+AmbientChunks	Ambient particles: loaded chunks only	Фоновые частицы только в загруженных чанках
+TickScheduler	Faster scheduled block ticks	Быстрые отложенные тики блоков
+UniformDedupe	Skip repeated shader values	Пропуск повторных значений шейдера
+UtilMemoize	Leaner game caches	Кэши игры без мусора
+Vec3FromRgb	Faster colour math	Быстрый расчёт цветов
+VertexSortDirect	Faster translucent sorting	Быстрая сортировка прозрачных граней
+VertexSortRadix	Radix sorting of vertices	Поразрядная сортировка вершин
+GenScoutAquifer	Measure: water and lava pockets	Замер: водные и лавовые карманы
+WorldgenAlloc	World generation without memory churn	Генерация мира без мусора в памяти
+WorldgenColumnMemo	Climate values once per column	Климат считается один раз на колонну
+WorldgenAllocAp2	Generation memory: temporary arrays	Память генерации: временные массивы
+WorldgenAllocDepth	Generation memory: surface depth	Память генерации: глубина поверхности
+WorldgenAllocGradient	Generation memory: layer gradients	Память генерации: переходы слоёв
+WorldgenAllocJoint	Generation memory: structure joints	Память генерации: соединения структур
+WorldgenAllocMaterial	Generation memory: materials	Память генерации: материалы
+WorldgenAllocOre	Generation memory: ore veins	Память генерации: рудные жилы
+WorldgenAllocPlacement	Generation memory: feature placement	Память генерации: расстановка объектов
+WorldgenAllocSequence	Generation memory: surface rules	Память генерации: правила поверхности
+WorldgenAllocSurfaceContext	Generation memory: surface context	Память генерации: контекст поверхности
+WorldgenFeatureAlloc	Feature placement without memory churn	Расстановка объектов без мусора
+WorldgenShare	Neighbouring chunks share generation work	Соседние чанки делят работу генерации
+WorldgenShareBiome	Shared biome lookups	Общий поиск биомов
+WorldgenShareCoordinate	Shared terrain curve inputs	Общие входы кривых ландшафта
+WorldgenShareHolder	Shared density functions	Общие функции плотности
+WorldgenShareRegionBiome	Remember biomes per generation step	Память биомов на шаг генерации
+WorldgenShareSlices	Shared noise at chunk borders	Общий шум на границах чанков
+WorldgenShareSurface	Shared surface heights	Общие высоты поверхности
+WorldgenSkip	Skip generation work with no effect	Пропуск лишней работы генерации
+WorldgenSkipAquifer	Skip water checks that cannot matter	Пропуск лишних проверок воды
+WorldgenSkipBeard	Skip structure blending where there is none	Пропуск подгонки под структуры, где их нет
+WorldgenSkipCells	Skip empty terrain cells	Пропуск пустых ячеек ландшафта
+WorldgenSkipFill	Skip all-air and all-stone cells	Пропуск ячеек из сплошного воздуха и камня
+AsyncChunkSaveEncode	Encode saved chunks in the background	Кодирование чанков при сохранении в фоне
+LightSnapshot	Copy only changed light data	Копирование только изменённого света
+AllocTrim	Reuse temporary arrays	Повторное использование временных массивов
+ChunkIo	Chunk storage without blocking	Запись чанков без блокировок
+lab.chunkio.writeThrough	Write chunks to disk immediately	Запись чанков на диск сразу
+StoredRing	Keep recently saved chunks in memory	Недавно сохранённые чанки в памяти
+ParallelWorldgen	Generate the world on several threads	Генерация мира в нескольких потоках
+RenderCacheBlockEntity	Remember block entity drawing	Память отрисовки блок-сущностей
+RenderCacheClock	Drawing memory: animation check	Память отрисовки: проверка анимаций
+RenderCache	Remember entity drawing	Память отрисовки сущностей
+lab.rcache.learnFields	Drawing memory: learn what changes	Память отрисовки: изучение изменений
+lab.prender.listenersOnWorkers	Draw event handlers on threads	Обработчики отрисовки в потоках
+EntityDataNoLock	Read entity data without locks	Чтение данных сущности без блокировок
+EntityFluidLoop	Faster entity fluid checks	Быстрая проверка жидкостей у сущностей
+FireCheckLoop	Faster fire and lava checks	Быстрая проверка огня и лавы
+FluidScanDry	Skip fluid checks in dry areas	Без проверки жидкостей в сухих местах
+GpuAnim	Animate textures on the graphics card	Анимация текстур на видеокарте
+DebugScreenCache	Debug screen updates 10 times a second	Экран F3 обновляется 10 раз в секунду
+ArmorResourceMemo	Remember armour texture paths	Память путей текстур брони
+ForgeHudTextBatch	Draw debug text in one go	Текст F3 одним вызовом
+OffThreadEntity	Safe mob spawns from other threads	Безопасное появление мобов из других потоков
+ParallelEntityTicks	Tick dropped items on several threads	Тики предметов в нескольких потоках
+ParallelParticles	Update particles on several threads	Частицы обновляются в нескольких потоках
+ParticleGpu	Draw particles on the graphics card	Частицы на видеокарте
+ParticleLightMemo	Remember particle lighting	Память освещения частиц
+ParticleShapeMemo	Remember particle collisions	Память столкновений частиц
+RenderPriority	Higher priority for the drawing thread	Повышенный приоритет потока отрисовки
+SoundNoWait	Start sounds without waiting	Звуки запускаются без ожидания
+FrustumRegion	Faster pick of visible terrain	Быстрый выбор видимого ландшафта
+lab.chunkmd.parallelLists	Terrain batches: lists on threads	Пакеты ландшафта: списки в потоках
+lab.tintBlend	Blend biome tint smoothly	Плавное смешивание цвета биомов
+lab.viewAreaStrips	Move the view area in strips	Сдвиг области обзора полосами
+WorldgenNoiseOnce	Build noise functions once	Функции шума строятся один раз
+NoiseMath	Faster noise math	Быстрая математика шума
+ClimateSearch	Faster biome search	Быстрый поиск биома
+SurfaceBiomeCells	Surface biome table	Таблица биомов поверхности
+SurfaceConditions	Share surface rule conditions	Общие условия правил поверхности
+SurfacePlan	Plan surface rules per chunk	План правил поверхности на чанк
+SurfaceFluidEmpty	Skip fluid checks in surface step	Без лишних проверок жидкостей на поверхности
+AquiferCells	Underground water cells	Ячейки подземных вод
+WorldgenFeatureOre	Faster ore placement	Быстрая расстановка руды
+WorldgenFeaturePredicate	Faster placement block checks	Быстрая проверка блоков при расстановке
+WorldgenFeatureDungeon	Faster dungeon placement check	Быстрая проверка места для подземелья
+WorldgenFeatureLeaves	Faster tree leaves update	Быстрое обновление листвы деревьев
+ShapeFullMemo	Faster full-block test	Быстрая проверка целого блока
+AquiferScratch	Underground water without memory churn	Подземные воды без мусора
+WorldgenOreScan	Faster ore search loop	Быстрый обход при поиске руды
+PaletteCopy	Faster chunk palette resize	Быстрое расширение палитры чанка
+PaletteGetAll	Faster chunk block listing	Быстрый перебор блоков чанка
+WorldgenRegionBlock	Faster block reads during generation	Быстрое чтение блоков при генерации
+BiomeFiddleCache	Biome edge cache	Кэш границ биомов
+BiomeFilterFast	Faster biome filter	Быстрый фильтр биомов
+FillWrite	Faster terrain filling	Быстрая заливка ландшафта
+SurfaceFast	Faster surface building	Быстрое построение поверхности
+SurfaceTree	Faster surface rule tree	Быстрое дерево правил поверхности
+RandomSlots	Faster random block ticks	Быстрые случайные тики блоков
+SurfaceBiomeMemo	Remember surface biomes	Память биомов поверхности
+NoiseLazyInterp	Interpolate terrain noise on demand	Шум ландшафта считается по запросу
+lab.chunkmd.uboWindows	Terrain batches: buffer windows	Пакеты ландшафта: окна буфера
+WorldgenReactor	Schedule generation steps by priority	Шаги генерации по приоритету
+lab.gpu.framesInFlight.atSwap	Frames in flight: wait at swap	Очередь кадров: ожидание при выводе
+EagerSaveScan	Faster autosave scan	Быстрый поиск чанков для автосохранения
+TrackFast	Faster entity network tracking	Быстрое отслеживание сущностей для сети
+LightDirect	Light tasks straight to the light thread	Задачи света сразу в поток освещения
+lab.light.ownThread	Light on its own thread	Освещение в отдельном потоке
+JobSiteIndex	Faster villager job search	Быстрый поиск работы жителями
+MoveMemo	Skip repeated entity movement	Пропуск повторного движения сущностей
+InWallMask	Faster suffocation check	Быстрая проверка удушья в блоке
+PostProcessStatic	Skip unchanged blocks after generation	Пропуск неизменившихся блоков после генерации
+AutosaveOutsideLock	Idle autosave never blocks loading	Автосохранение в простое не мешает загрузке
+PartLoopSkip	Skip multipart mob searches	Пропуск поиска составных мобов
+WakesTexturePool	Reuse water wake textures	Повторное использование текстур следов на воде
+WhitecapColumnMemo	Remember wave foam columns	Память колонн пены на воде
+ReLibPairedFast	Faster glowing model writing	Быстрая запись светящихся моделей
+IrisDimensionShare	Keep the shader pipeline when joining a world	Шейдеры не пересобираются при входе в мир
+lab.voxel.stream	GPU terrain	Ландшафт на видеокарте
+lab.voxel.stream.lodNear	GPU terrain: closer low detail	Ландшафт на видеокарте: упрощение ближе
+lab.voxel.stream.cone	GPU terrain: simpler at screen edges	Ландшафт на видеокарте: проще по краям экрана
+lab.prender.fieldFlow	Keep threads beside drawing hooks	Потоки отрисовки рядом с хуками других модов
+PackIndex	Faster resource pack listing	Быстрый перебор ресурспаков	Zip packs are listed from an index of their folders instead of reading the whole archive each time. Not yet compared with vanilla in every pack layout.	Архивы паков перечисляются по индексу папок, а не чтением всего архива каждый раз. Не сравнивалось с ванилью на всех видах паков.
+ModelParseBatch	Load models in larger batches	Загрузка моделей крупными пачками	Model files are read in a few long background tasks. Loading order inside the step changes.	Файлы моделей читаются несколькими долгими фоновыми задачами. Порядок загрузки внутри этапа меняется.
+ParallelMipmap	Build mipmaps on several threads	Мипмапы в нескольких потоках	Smaller texture copies are made on several threads. The pictures are expected to be the same, not yet compared.	Уменьшенные копии текстур делаются в нескольких потоках. Картинки должны совпадать, но это не сравнивалось.
+ShaderBinaryCache	Keep compiled shaders on disk	Готовые шейдеры на диске	Linked shaders are saved and loaded back at the next start. A stale file is rebuilt; a speed gain is not yet proven.	Собранные шейдеры сохраняются и загружаются при следующем запуске. Устаревший файл пересобирается; выигрыш в скорости ещё не доказан.
+LoadingFade	No loading screen fade	Без затухания экрана загрузки	The loading screen disappears at once when loading is done. Differs from vanilla: no fade.	Экран загрузки исчезает сразу после загрузки. Отличие от ванили: нет плавного затухания.
+ShadowSkip	Skip small details in shadows	Без мелочей в тенях	With shaders, sign text, banner patterns, glint and framed maps are left out of the shadow pass. Shadows can differ slightly.	С шейдерами текст табличек, узоры флагов, блеск чар и карты в рамках не рисуются в тенях. Тени могут чуть отличаться.
+ParticleBehindCull	Skip particles behind you	Без частиц за спиной	Particles wholly behind the camera are not drawn. May matter only to shaders that show them elsewhere.	Частицы целиком позади камеры не рисуются. Заметно только шейдерам, которые показывают их где-то ещё.
+lab.merged.particlecore	Particle limits	Ограничения частиц	Particles are capped and far ones are not made. Fewer particles than vanilla when the limits are lowered.	Число частиц ограничено, дальние не создаются. При пониженных пределах частиц меньше, чем в ванили.
+lab.merged.fullbright	Full brightness key	Клавиша полной яркости	The G key lights everything fully; light updates are not computed on screen while it is on. Pressing it again restores normal light.	Клавиша G освещает всё полностью; пока включено, свет на экране не пересчитывается. Повторное нажатие возвращает обычный свет.
+lab.merged.hudbatch	Batched screen elements	Элементы экрана пачками	The hotbar, hearts, chat and other screen elements are drawn in large batches. Meant to look the same as vanilla.	Хотбар, сердца, чат и другие элементы экрана рисуются крупными пачками. Должны выглядеть как в ванилле.
+lab.merged.alternatecurrent	Faster redstone wire	Быстрая редстоун-пыль	Redstone wire is worked out far faster. The order of redstone updates differs from vanilla, so some contraptions may behave differently.	Редстоун-пыль считается намного быстрее. Порядок обновлений отличается от ванили, поэтому некоторые механизмы могут вести себя иначе.
+lab.merged.clumps	Merge experience orbs	Слияние сфер опыта	Experience orbs are merged into one and picked up at once. Differs from vanilla: no pickup delay, mending applies to the whole sum.	Сферы опыта объединяются и подбираются сразу. Отличие от ванили: нет задержки подбора, починка получает всю сумму.
+lab.merged.structurelayout	Faster structure layout	Быстрая планировка структур	Villages and other structures are laid out much faster. The same seed gives the same structures as vanilla.	Деревни и другие структуры планируются гораздо быстрее. При том же сиде структуры те же, что в ванилле.
+lab.merged.biomesearch	Faster biome and structure search	Быстрый поиск биомов и структур	Searching skips places whose climate cannot hold the target. A place at a biome border can be missed, unlike vanilla.	Поиск пропускает места, где по климату цели быть не может. Место на самой границе биомов можно пропустить, в отличие от ванили.
+lab.merged.geothrottle	Slower far-mob animation	Реже анимация дальних мобов	Mobs beyond 32 blocks update their pose 20 times a second. Far animations look less smooth than in vanilla.	Мобы дальше 32 блоков меняют позу 20 раз в секунду. Дальние анимации выглядят менее плавно, чем в ваниле.
+lab.merged.geofast	Faster model animation	Быстрее анимация моделей	Animated mobs and armour update and draw only the bones in use. Meant to look the same.	Анимированные мобы и броня обновляют и рисуют только нужные кости. Должно выглядеть так же.
+lab.merged.fastfurnace	Furnaces remember "no recipe"	Печи помнят «нет рецепта»	A furnace whose input cannot be smelted stops searching all recipes. Same results unless a mod recipe looks at more than the input item.	Печь с непереплавляемым предметом не перебирает все рецепты снова. Результат тот же, если рецепт мода не смотрит на что-то кроме входного предмета.
+lab.merged.fastworkbench	Faster crafting grid	Быстрая сетка крафта	The last recipe is tried first. If two recipes fit the same grid, the one used before stays.	Сначала проверяется последний рецепт. Если под сетку подходят два рецепта, остаётся тот, что был раньше.
+lab.merged.nospawnchunks	No spawn chunks	Без чанков спавна	Nothing is held loaded around the world spawn, so worlds open faster. Farms at spawn only run while a player is near.	Вокруг точки спавна ничего не держится в памяти, миры открываются быстрее. Фермы у спавна работают только пока игрок рядом.
+lab.merged.fastquit	Leave the world while it saves	Выход, пока мир сохраняется	Leaving returns to the menu while the world is still saving. Opening a world waits for the save to end.	При выходе сразу открывается меню, а мир досохраняется. Открытие мира ждёт окончания сохранения.
+lab.merged.compat	Speed-ups for other mods	Ускорения для других модов
+compat.curios.skipSlotlessEntities	Curios: skip mobs without slots	Curios: пропуск мобов без слотов
+compat.curios.skipClientTickOnNonPlayers	Curios: no client tick for mobs	Curios: без клиентского тика мобов
+compat.curios.skipNonPlayerRenderLayer	Curios: no render layer on mobs	Curios: без слоя отрисовки на мобах
+compat.curios.cacheEntitySlotLookup	Curios: remember an entity's slots	Curios: помнить слоты существа
+compat.curios.fastEquippedItemMiss	Curios: quick "not wearing it"	Curios: быстрый ответ «не надето»
+compat.curios.fastFindFirstMiss	Curios: quick item search miss	Curios: быстрый пустой поиск предмета
+compat.curios.lastingMobPresence	Curios: remember what mobs wear	Curios: помнить, что носят мобы
+compat.curios.reuseCurioMapView	Curios: reuse the slot map view	Curios: один вид списка слотов
+compat.curios.reconcileCachedSlotModifiers	Curios: keep extra slots	Curios: не терять доп. слоты
+compat.curios.threadSafeCaches	Curios: thread-safe caches	Curios: безопасные кэши для потоков
+compat.curios.skipForeignCapabilityLookup	Curios: skip others' questions	Curios: пропуск чужих запросов
+compat.flywheel.parkWorkers	Flywheel: lighter worker wake-up	Flywheel: лёгкое пробуждение потоков
+compat.flywheel.warmPrograms	Flywheel: build shaders at start	Flywheel: шейдеры сразу при старте
+compat.bettercombat.cacheWeaponAttributes	Better Combat: remember weapons	Better Combat: помнить оружие
+compat.bettercombat.offhandOnlyTwoHandedCheck	Better Combat: fewer offhand checks	Better Combat: меньше проверок левой руки
+compat.citadel.fastModelRender	Citadel: faster model drawing	Citadel: быстрая отрисовка моделей
+compat.citadel.skipNonLavaFluidRenderEvent	Citadel: no event per water block	Citadel: без события на каждый блок воды
+compat.xaerolib.cacheConfigProfile	XaeroLib: remember the profile	XaeroLib: помнить профиль настроек
+compat.xaerolib.cacheEnforcementCheck	XaeroLib: server rule check once	XaeroLib: проверка правил сервера раз в тик
+compat.xaerolib.persistBlockColors	XaeroLib: keep block colours on disk	XaeroLib: цвета блоков сохраняются
+compat.xaeroworldmap.lazyTileHeights	World Map: smaller new tiles	World Map: меньше памяти на плитки
+compat.xaeroworldmap.skipUploadBenchmark	World Map: skip the upload test	World Map: без теста загрузки текстур
+compat.xaeroworldmap.markLayersOnce	World Map: mark layers once a frame	World Map: пометка слоёв раз за кадр
+compat.xaeroworldmap.markOnlyChangedChunk	World Map: redraw changed chunk only	World Map: перерисовка только чанка
+compat.xaeroworldmap.writeWithinRenderDistance	World Map: map only what you see	World Map: карта только в прорисовке
+compat.xaeroworldmap.idleMapFrameWait	World Map: idle instead of spinning	World Map: ожидание без нагрузки
+compat.xaeroworldmap.orphanUploadPbo	World Map: no wait on upload	World Map: загрузка без ожидания
+compat.xaeroworldmap.openReflectedFields	World Map: quicker field access	World Map: быстрый доступ к полям
+compat.geckolib.cacheBoneLookup	GeckoLib: remember bones	GeckoLib: помнить кости
+compat.geckolib.primitiveEasing	GeckoLib: easing without garbage	GeckoLib: плавность без мусора
+compat.geckolib.keyframeLocals	GeckoLib: lighter keyframe search	GeckoLib: лёгкий поиск ключевых кадров
+compat.geckolib.parseMolangNumbersWithoutExceptions	GeckoLib: quicker formula reading	GeckoLib: быстрое чтение формул
+compat.geckolib.shareAnimationData	GeckoLib: share equal keyframes	GeckoLib: общие одинаковые кадры
+compat.modernfix.orderedModelLocations	ModernFix: quicker model list walk	ModernFix: быстрый обход списка моделей
+compat.emf.dropZeroAngerEntries	EMF: no anger list growth	EMF: список злости не растёт
+compat.emf.cacheNbtPerTick	EMF: read mob data once a tick	EMF: данные моба раз в тик
+compat.emf.parseTokensWithoutExceptions	EMF: quicker formula reading	EMF: быстрое чтение формул
+compat.emf.compiledPatterns	EMF: prepare text patterns once	EMF: шаблоны текста один раз
+compat.emf.indexedResourceExists	EMF: quicker missing file answers	EMF: быстрый ответ «файла нет»
+compat.emf.reuseCompiledAnimations	EMF: reuse built animations	EMF: готовые анимации повторно
+compat.oculus.skipNameTagsInShadowPass	Emberlens: no name tags in shadows	Emberlens: без имён в тенях
+compat.xaerominimap.deferRadarUpdate	Minimap: radar after the frame	Minimap: радар после кадра
+compat.xaerominimap.skipHiddenRadar	Minimap: no radar while hidden	Minimap: без радара, когда скрыта
+compat.biomeswevegone.skipForeignChunkTerrain	BWG: skip passes in other biomes	BWG: пропуск чужих биомов
+compat.terrablender.cacheNamespaceRule	TerraBlender: remember biome rules	TerraBlender: помнить правила биома
+compat.terrablender.threadLocalAreaCache	TerraBlender: own cache per thread	TerraBlender: свой кэш на поток
+compat.terrablender.lazyNamespaceRules	TerraBlender: build rules on use	TerraBlender: правила по требованию
+compat.terrablender.dedupeStackedLayers	TerraBlender: drop repeated layers	TerraBlender: убрать повторные слои
+compat.cnc.skipClientEncounterScans	Critters: no meeting scans on client	Critters: без поиска встреч на клиенте
+compat.cnc.skipForeignEntityAnimations	Critters: skip other mobs' animations	Critters: пропуск чужих анимаций
+compat.cnc.skipRedundantDimensionRefresh	Critters: no resize every tick	Critters: без пересчёта размера
+compat.cnc.gateCaribouDashScan	Critters: trample check when needed	Critters: проверка топота по делу
+compat.cnc.cacheWechugeFogScan	Critters: fog search once a tick	Critters: поиск для тумана раз в тик
+compat.cnc.skipClientWoodKnockScan	Critters: no unheard knock search	Critters: без поиска неслышного стука
+compat.cnc.fixSobbingShaderStomp	Critters: keep the screen effect yours	Critters: эффект экрана только ваш
+compat.dynamictrees.leanLeafPlacement	Dyn. Trees: lighter leaf placing	Dyn. Trees: лёгкая установка листвы
+compat.dynamictrees.leanLeafHydration	Dyn. Trees: lighter leaf watering	Dyn. Trees: лёгкий расчёт влаги листьев
+compat.dynamictrees.cacheThickTrunkShape	Dyn. Trees: ready trunk shapes	Dyn. Trees: готовые формы стволов
+compat.dynamictrees.boundedRapidRot	Dyn. Trees: stop endless rot	Dyn. Trees: без бесконечного гниения
+compat.skarriermobs.skipForeignEntityAnimations	Skarrier: skip other mobs' animations	Skarrier: пропуск чужих анимаций
+compat.skarriermobs.leanDaylightBurnScan	Skarrier: lighter daylight check	Skarrier: лёгкая проверка солнца
+compat.skarriermobs.leanResisteelToolScan	Skarrier: lighter tool check	Skarrier: лёгкая проверка инструмента
+compat.skarriermobs.leanResisteelSwordScan	Skarrier: lighter sword check	Skarrier: лёгкая проверка меча
+compat.skarriermobs.leanResisteelSetTracking	Skarrier: lighter armor set check	Skarrier: лёгкая проверка комплекта
+compat.skarriermobs.leanTargetProximityScans	Skarrier: quick target distance	Skarrier: быстрая дистанция до цели
+compat.skarriermobs.narrowRegionScans	Skarrier: narrower mob searches	Skarrier: узкий поиск мобов
+compat.lithostitched.fastTemplateShuffle	Lithostitched: quicker structure picks	Lithostitched: быстрый выбор частей
+compat.lithostitched.cacheBiomeModifierList	Lithostitched: merge biome list once	Lithostitched: список биомов один раз
+compat.lithostitched.cacheBlockSwapMap	Lithostitched: ready block swap table	Lithostitched: готовая таблица замен
+compat.radium.noThrowMethodOverrideScan	Radium: quieter method search	Radium: поиск методов без ошибок
+compat.forge.armorTexturePathCache	Armor: remember texture paths	Броня: помнить пути текстур
+compat.punchy.cacheResourceStackMisses	Punchy: remember missing files	Punchy: помнить отсутствующие файлы
+compat.punchy.skipEmfDebugTrace	Punchy: no model debug trace	Punchy: без отладки моделей
+compat.punchy.memoBlacklistMatch	Punchy: remember the hand blacklist	Punchy: помнить чёрный список рук
+compat.punchy.cacheBlacklistMatch	Punchy: remember hand item answers	Punchy: помнить ответы по предметам
+compat.punchy.cacheItemIds	Punchy: remember item names	Punchy: помнить имена предметов
+compat.punchy.skipUnusedGeoScan	Punchy: skip unused file scans	Punchy: без лишнего разбора файлов
+compat.punchy.memoActiveMixOptions	Punchy: animation packs list once	Punchy: список наборов один раз
+compat.punchy.memoAnimationMerge	Punchy: merge animation lists once	Punchy: объединить списки один раз
+compat.punchy.memoSpearChecks	Punchy: remember spears	Punchy: помнить, что это копьё
+compat.alltheleaks.skipCrashReportGc	AllTheLeaks: no cleanup on crash log	AllTheLeaks: без очистки при отчёте
+compat.alltheleaks.skipServerStopGc	AllTheLeaks: no cleanup on leaving	AllTheLeaks: без очистки при выходе
+compat.placebo.skipEmptyEnchantmentEvent	Placebo: no unheard enchant events	Placebo: без пустых событий чар
+compat.elysiumapi.memoClimateSample	Elysium: reuse climate answers	Elysium: повторный климат из памяти
+compat.elysiumapi.resolveBiomeOnce	Elysium: find a biome once	Elysium: биом ищется один раз
+compat.elysiumapi.cacheSoundTransformers	Elysium: remember block sounds	Elysium: помнить звуки блоков
+compat.balm.memoDynamicModelKeys	Balm: reuse model keys	Balm: готовые ключи моделей
+compat.balm.cacheConfigIdentifier	Balm: remember config files	Balm: помнить файлы настроек
+compat.moonlight.skipEmptyMapMarkerScan	Moonlight: skip maps without marks	Moonlight: пропуск карт без меток
+compat.witherreincarnated.fastPossessionChecks	Wither: quick possession check	Иссушитель: быстрая проверка вселения
+compat.witherreincarnated.skipIdleWitherScans	Wither: no search without a Wither	Иссушитель: без поиска, когда его нет
+compat.witherreincarnated.fixAnimationLeak	Wither: free old animation data	Иссушитель: освобождать память анимаций
+compat.cosmeticarmor.perPlayerRestoreQueue	Cosmetic Armor: queue per player	Cosmetic Armor: очередь на игрока
+compat.immersiveweathering.fastSpread	Weathering: lighter moss and cracks	Выветривание: лёгкий мох и трещины
+compat.immersiveweathering.growthTable	Weathering: ready growth table	Выветривание: готовая таблица роста
+compat.immersiveweathering.oneChanceRoll	Weathering: one roll for growths	Выветривание: один бросок на рост
+compat.immersiveweathering.areaScan	Weathering: lighter area check	Выветривание: лёгкий осмотр области
+compat.immersiveweathering.leanFluidGenerators	Weathering: lighter lava makers	Выветривание: лёгкие генераторы лавы
+compat.immersiveweathering.leafPileTint	Weathering: remember leaf pile colour	Выветривание: помнить цвет листьев
+compat.cataclysm.cacheShakeScan	Cataclysm: screen shake once a tick	Cataclysm: тряска экрана раз в тик
+compat.cataclysm.skipIdleAnimate	Cataclysm: no idle boss animation work	Cataclysm: без лишней анимации боссов
+compat.cataclysm.reuseLayerPose	Cataclysm: boss pose once a frame	Cataclysm: поза босса раз за кадр
+compat.cataclysm.leanPoseReset	Cataclysm: lighter pose reset	Cataclysm: лёгкий сброс позы
+compat.cataclysm.cacheCicleTexture	Cataclysm: remember circle texture	Cataclysm: помнить текстуру круга
+compat.cataclysm.cacheTentacleLight	Cataclysm: light once per block	Cataclysm: свет щупальца по блокам
+compat.cataclysm.pruneLightningRenders	Cataclysm: fix lightning memory leak	Cataclysm: утечка памяти молний
+compat.cataclysm.scanOnlyOnDamageTicks	Cataclysm: search only when it can hit	Cataclysm: поиск только в момент удара
+compat.cataclysm.skipClientBeamEntityScan	Cataclysm: no beam search on client	Cataclysm: без поиска луча на клиенте
+compat.cataclysm.skipEmpScanWithoutEmp	Cataclysm: no EMP search without one	Cataclysm: без поиска ЭМИ, когда нет
+compat.cataclysm.tentacleDistanceBeforeSight	Cataclysm: distance before sight	Cataclysm: сначала дистанция
+compat.cataclysm.unsyncedMissileFuse	Cataclysm: quieter homing missiles	Cataclysm: меньше пакетов от ракет
+compat.cataclysm.sandstormSoundCleanup	Cataclysm: fix sandstorm memory leak	Cataclysm: утечка памяти бурь
+compat.cataclysm.cacheCapabilities	Cataclysm: lighter ability checks	Cataclysm: лёгкие проверки умений
+compat.cataclysm.shareItemRenderer	Cataclysm: one item renderer	Cataclysm: один отрисовщик предметов
+compat.cataclysm.bossMusicOnChange	Cataclysm: music stop only on change	Cataclysm: музыка только при смене
+compat.cataclysm.fastStructureCheck	Cataclysm: quicker structure check	Cataclysm: быстрая проверка построек
+compat.cataclysm.basaltPrecheck	Cataclysm: check basalt spot first	Cataclysm: сначала проверка базальта
+compat.cataclysm.skipIdleArmPoseEvent	Cataclysm: no idle arm events	Cataclysm: без пустых событий рук
+compat.cataclysm.quietTentacleLoad	Cataclysm: no error per loaded mob	Cataclysm: без ошибки на каждого моба
+compat.cataclysm.lazyMonstrousHelmScan	Cataclysm: helm search when needed	Cataclysm: поиск шлема по делу
+compat.cataclysm.leanDeeplingSwimRefresh	Cataclysm: Deepling size on change	Cataclysm: размер Глубинных по смене
+compat.cataclysm.deeplingRideCheckFirst	Cataclysm: Deepling ride check first	Cataclysm: сначала проверка езды
+compat.cataclysm.swimCheckFirst	Cataclysm: golem swim check first	Cataclysm: сначала проверка плавания
+compat.cataclysm.leanRiftBlockBreaking	Cataclysm: cheaper rift breaking	Cataclysm: дешевле разлом блоков
+compat.cataclysm.skipServerLegSolver	Cataclysm: no boss feet on server	Cataclysm: без расчёта ног на сервере
+compat.cataclysm.cacheHomeDimension	Cataclysm: remember boss home world	Cataclysm: помнить мир босса
+compat.legendarymonsters.cacheShakeScan	Legendary: screen shake once a tick	Legendary: тряска экрана раз в тик
+compat.legendarymonsters.skipDeadZoomWork	Legendary: skip unused zoom work	Legendary: без лишнего зума
+compat.legendarymonsters.guardCameraNullPlayer	Legendary: fix camera crash	Legendary: защита от падения камеры
+compat.legendarymonsters.fixAnnihilatorProcChance	Legendary: fix shockwave chance	Legendary: исправить шанс ударной волны
+compat.ambientsounds.memoBiomeMatch	AmbientSounds: match biomes once	AmbientSounds: биомы один раз
+compat.alexsmobs.skipCreeperAvoidGoals	Alex's Mobs: creepers ignore big cats	Alex's Mobs: криперы не боятся кошек
+compat.alexsmobs.releaseLevelMaps	Alex's Mobs: free world data	Alex's Mobs: освобождать данные мира
+compat.alexsmobs.crowScanPrecheck	Alex's Mobs: lighter crow search	Alex's Mobs: лёгкий поиск ворон
+compat.alexscaves.memoRareBiomeQuads	Alex's Caves: cave biomes once	Alex's Caves: пещерные биомы раз
+compat.alexscaves.memoClimateSample	Alex's Caves: reuse climate answers	Alex's Caves: климат из памяти
+compat.alexscaves.cacheShakeScan	Alex's Caves: screen shake once a tick	Alex's Caves: тряска раз в тик
+compat.alexscaves.biomeSampleTickCache	Alex's Caves: sky biomes once a tick	Alex's Caves: биомы неба раз в тик
+compat.alexscaves.radiumEntityCollisions	Alex's Caves: keep faster collisions	Alex's Caves: сохранить быстрые столкновения
+compat.alexscaves.singleMagnetQuery	Alex's Caves: one magnet search	Alex's Caves: один поиск магнитов
+compat.alexscaves.skipDisabledBiomeHook	Alex's Caves: skip when all disabled	Alex's Caves: пропуск, если всё выключено
+compat.alexscaves.skipUnlistedDimensionHook	Alex's Caves: skip other dimensions	Alex's Caves: пропуск чужих измерений
+compat.alexscaves.skipDeadCaveMaps	Alex's Caves: end dead map searches	Alex's Caves: прерывать пустой поиск карт
+compat.alexscaves.cabinLootWithDimensions	Alex's Caves: keep cabin loot	Alex's Caves: добыча хижин остаётся
+compat.architectury.directEventDispatch	Architectury: lighter events	Architectury: лёгкие события
+compat.vanilla.releaseClosedWorld	Game: free a closed world	Игра: освобождать закрытый мир
+compat.vanilla.spreadEntityTicks	Game: spread mob ticks over frames	Игра: тики мобов по кадрам
+compat.vanilla.spreadMoreEntityTicks	Game: spread item ticks too	Игра: тики предметов по кадрам
+compat.vanilla.fastFancyWorldAnimations	Fancy World Animations: faster drawing	Fancy World Animations: быстрая отрисовка
+compat.distanthorizons.clearBiomeCachesOnUnload	Distant Horizons: free biome memory	Distant Horizons: освобождать память биомов
+compat.distanthorizons.memoBiomeBlendColors	Distant Horizons: reuse biome colour	Distant Horizons: цвет биома из памяти
+compat.distanthorizons.cacheChunkBiomeLookup	Distant Horizons: reuse chunk biome	Distant Horizons: биом чанка из памяти
+compat.celestisynth.fastCapabilityLookup	Celestisynth: quicker entity data	Celestisynth: быстрые данные существа
+compat.hexerei.lazyModelSwaps	Hexerei: wrap models on use	Hexerei: модели по требованию
+compat.companions.leanEntityTracker	Companions: track fewer entities	Companions: меньше существ в учёте
+compat.companions.deferTeslaRebuild	Companions: tesla rebuild once a tick	Companions: сеть теслы раз в тик
+compat.companions.fastOwnerWalk	Companions: lighter owner check	Companions: лёгкая проверка хозяина
+compat.alltheleaks.pruneDeadReferences	AllTheLeaks: tidy its list often	AllTheLeaks: частая чистка списка
+compat.alltheleaks.lazyLeakSummary	AllTheLeaks: summary only when shown	AllTheLeaks: сводка только по запросу
+compat.starcatcher.tournamentProfileFallback	Starcatcher: no tournament crash	Starcatcher: без падения на турнире
+compat.neobackports.cacheComponentDefaults	NeoBackports: build item data once	NeoBackports: данные предмета один раз
+compat.etf.stacklessPropertyExceptions	ETF: cheaper missing property errors	ETF: дешёвые ошибки свойств
+compat.etf.warmTextures	ETF: prepare mob textures early	ETF: текстуры мобов заранее
+compat.etf.textureMemo	ETF: remember mob textures	ETF: помнить текстуры мобов
+compat.blessfulled.fixGeckolibHurtOverlay	Blessfulled: no endless double draw	Blessfulled: без двойной отрисовки
+compat.blessfulled.skipInvisibleHurtOverlay	Blessfulled: skip invisible overlay	Blessfulled: без невидимого слоя
+compat.blessfulled.skipIdleSwingSound	Blessfulled: no silent swing checks	Blessfulled: без пустых проверок взмаха
+compat.blessfulled.batchPopupFlush	Blessfulled: damage numbers at once	Blessfulled: цифры урона одной пачкой
+compat.netherexp.cacheAntidoteEffect	Nether Exp.: remember antidotes	Nether Exp.: помнить противоядия
+compat.netherexp.leanSanctumCompassTick	Nether Exp.: idle compass does nothing	Nether Exp.: выключенный компас молчит
+compat.netherexp.leanSanctumCompassTooltip	Nether Exp.: compass tooltip no write	Nether Exp.: подсказка без записи
+compat.netherexp.leanCandlePlayerScan	Nether Exp.: lighter candle search	Nether Exp.: лёгкий поиск у свечи
+compat.netherexp.throttleCandleEffectRefresh	Nether Exp.: candle effect less often	Nether Exp.: эффект свечи реже
+compat.sophisticatedbackpacks.lazyShapes	Backpacks: shapes on first use	Рюкзаки: формы по требованию
+compat.sophisticatedbackpacks.skipEntityDataChecks	Backpacks: skip mobs without one	Рюкзаки: пропуск мобов без рюкзака
+compat.lionfishapi.leanFluidCollision	Lionfish: cheaper fluid walk check	Lionfish: дешевле ходьба по жидкости
+compat.lionfishapi.skipIdleFluidRenderEvent	Lionfish: no unheard fluid events	Lionfish: без пустых событий жидкости
+compat.lionfishapi.cacheModelDescendants	Lionfish: remember part names	Lionfish: помнить имена частей
+compat.lionfishapi.fastModelRender	Lionfish: faster model drawing	Lionfish: быстрая отрисовка моделей
+compat.lionfishapi.reuseBoxRotations	Lionfish: reuse rotation objects	Lionfish: повторные объекты вращения
+compat.lionfishapi.cacheModelParts	Lionfish: remember model parts	Lionfish: помнить части моделей
+compat.lionfishapi.leanModelAnimator	Lionfish: lighter attack animation	Lionfish: лёгкая анимация атак
+compat.lionfishapi.leanKeyframeAnimation	Lionfish: lighter keyframe animation	Lionfish: лёгкие ключевые кадры
+compat.chimes.skipClientPhantomScan	Chimes: no phantom search on client	Колокольчики: без поиска фантомов
+lab.merged.skyblend	Cheaper sky and fog colour	Дешёвый цвет неба и тумана	The sky and fog colour is blended from the biomes around you only at a biome border. The picture is the same.	Цвет неба и тумана смешивается из биомов вокруг только на границе биомов. Картинка та же.

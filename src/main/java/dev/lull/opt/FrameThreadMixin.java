@@ -84,7 +84,28 @@ public abstract class FrameThreadMixin {
     /** self-clocked frames: the main thread does not wait for a frame interval - it waits for events (FrameThread.present) */
     @WrapOperation(method = "runTick", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;limitDisplayFPS(I)V"))
     private void sleep$limit(int fps, Operation<Void> op) {
-        if (!FrameThread.selfClocking()) op.call(fps);
+        if (FrameThread.selfClocking()) return;
+        boolean co = dev.lull.optsupport.FrameCoop.releaseForWait();   // (its sleep is a wait: frames may draw meanwhile)
+        try {
+            op.call(fps);
+        } finally {
+            dev.lull.optsupport.FrameCoop.reacquireAfterWait(co);
+        }
+    }
+
+    /**
+     * the main thread's pass holds the cooperative lock but for its safe points and waits (FrameCoop.loopEnter) - around
+     * the whole method, other mods' runTick hooks included, and let go also when it throws (an out-of-memory the game
+     * survives would have kept it)
+     */
+    @com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method = "runTick")
+    private void sleep$loop(boolean renderLevel, Operation<Void> op) {
+        dev.lull.optsupport.FrameCoop.loopEnter();
+        try {
+            op.call(renderLevel);
+        } finally {
+            dev.lull.optsupport.FrameCoop.loopLeave();
+        }
     }
 
     @Inject(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runAllTasks()V"))

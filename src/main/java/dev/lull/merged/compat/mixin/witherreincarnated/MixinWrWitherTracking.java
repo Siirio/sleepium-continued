@@ -1,0 +1,40 @@
+package dev.lull.merged.compat.mixin.witherreincarnated;
+
+import com.alexander.witherreincarnated.events.HandleAnimationsEvent;
+import dev.lull.merged.compat.CompatConfig;
+import dev.lull.merged.compat.core.WrState;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin({Entity.class})
+public abstract class MixinWrWitherTracking {
+   @Inject(
+      method = {"onAddedToWorld"},
+      at = {@At("TAIL")},
+      remap = false
+   )
+   private void sleepc$witherAdded(CallbackInfo ci) {
+      if ((Object)this instanceof WitherBoss wither) {
+         WrState.witherAdded(wither.level().isClientSide);
+      }
+   }
+
+   @Inject(
+      method = {"onRemovedFromWorld"},
+      at = {@At("TAIL")},
+      remap = false
+   )
+   private void sleepc$witherRemoved(CallbackInfo ci) {
+      if ((Object)this instanceof WitherBoss wither) {
+         boolean clientSide = wither.level().isClientSide;
+         WrState.witherRemoved(clientSide);
+         if (clientSide && CompatConfig.wrFixAnimationLeak) {
+            HandleAnimationsEvent.witherAnimations.remove(wither);
+         }
+      }
+   }
+}

@@ -127,6 +127,7 @@ public final class MixinYield {
         if (v != null) {
             java.util.Set<String> mods = new java.util.TreeSet<>();
             for (String c : v.culprits()) mods.add(c.substring(0, c.indexOf('\t')));
+            if (Takeovers.standsBesideEmbium(simple, mods)) return null;
             boolean win = !v.culprits().isEmpty() && ("never".equals(own) || mods.stream().allMatch(m -> "never".equals(rule("sleep.mod." + m + ".giveWay"))));
             if (!win) {
                 for (String c : v.culprits())

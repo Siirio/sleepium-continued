@@ -80,7 +80,7 @@ public final class PartBatch {
     }
 
     public static boolean partsAllowed() {
-        return capable();   // (1.21.1: not under sleep's shaderpack pipeline, not on 1.20.1 yet)
+        return capable() && !ShaderPack.on();
     }
 
     public static boolean capable() {
@@ -455,6 +455,7 @@ public final class PartBatch {
      * Features' variants assign each variant's own cube list) keys it by the cube list, one geometry per variant.
      */
     public static boolean capture(Object key, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int color, PartCompiler compiler) {
+        buffer = unwrap(buffer);
         RenderType type = batchedType(buffer);
         if (type == null) return false;
         int[] g = geometry(key, compiler);
@@ -716,6 +717,7 @@ public final class PartBatch {
     static final java.util.Map<String, long[]> RESIDENT_WHY = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static boolean residentOk(RenderType t, VertexConsumer vc, net.minecraft.client.renderer.MultiBufferSource buffers) {
+        vc = unwrap(vc);
         boolean ok = residentOk0(t, vc, buffers);
         if (WHY_RESIDENT && !ok) {
             String why = !RESIDENT_ON ? "off" : !(vc instanceof BufferBuilder bb) ? "consumer " + vc.getClass().getSimpleName()
@@ -829,6 +831,7 @@ public final class PartBatch {
      * Only for a buffer EntityBatch batches, of the NEW_ENTITY format, whose render type's shader is patched.
      */
     public static boolean capture(ModelPart part, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int color, PartCompiler compiler) {
+        buffer = unwrap(buffer);
         if (buffer instanceof RecordingBuilder rb) {
             JobParts jp;
             return partsInJobs && rb.type != null && (jp = ParallelRender.jobParts()) != null && captureInJob(part, compiler, pose, rb.type, jp, light, overlay, color);
@@ -865,6 +868,7 @@ public final class PartBatch {
      * geometry under {@code key}, built once from {@code src.sleep$emit(a, b, ...)}.
      */
     public static boolean captureGeo(Object key, GeometrySource src, Object a, Object b, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int color) {
+        buffer = unwrap(buffer);
         RenderType type = batchedType(buffer);
         if (type == null) return false;
         int[] g = GEOMETRY.get(key);
@@ -896,6 +900,7 @@ public final class PartBatch {
      */
     public static boolean captureSbb(Object key, GeometrySource src, Object a, PoseStack.Pose input, PoseStack.Pose local, float r, float g, float b,
             float alpha, boolean diffuse, float fakeNormalY, int light, int overlay, VertexConsumer buffer) {
+        buffer = unwrap(buffer);
         if (!sbbTarget(key, src, a, buffer)) return false;
         SBB_M.set(input.pose()).mul(local.pose());
         SBB_N.set(input.normal()).mul(local.normal());
@@ -908,6 +913,7 @@ public final class PartBatch {
      * once): then lastSbbType / lastSbbGeo are its type and geometry. Nothing is queued.
      */
     public static boolean sbbTarget(Object key, GeometrySource src, Object a, VertexConsumer buffer) {
+        buffer = unwrap(buffer);
         int why = !(buffer instanceof BufferBuilder) ? 0 : !RenderSystem.isOnRenderThread() ? 1 : -1;
         RenderType type = why < 0 ? EntityBatch.typeOf((BufferBuilder) buffer) : null;
         if (why < 0) why = type == null ? 2 : type.format() != DefaultVertexFormat.BLOCK || type.mode() != VertexFormat.Mode.QUADS ? 3 : !typeOk(type) ? 4 : !partsAllowed() ? 5 : -1;
@@ -945,6 +951,7 @@ public final class PartBatch {
     public static boolean captureLit(Object key, GeometrySource src, PoseStack.Pose input, PoseStack.Pose local, Matrix4f lightTransform,
             net.minecraft.world.level.BlockAndTintGetter level, float r, float g, float b, float alpha, boolean diffuse, float fakeNormalY, int light,
             int overlay, VertexConsumer buffer) {
+        buffer = unwrap(buffer);
         if (!sbbTarget(key, src, null, buffer)) return false;
         float[] bd = BOUNDS.get(key);
         if (bd == null) return false;
@@ -1064,7 +1071,7 @@ public final class PartBatch {
     /** The batched builder of a render type in this buffer source when PartBatch can draw SuperByteBuffer parts into it. */
     public static BufferBuilder sbbBuilder(net.minecraft.client.renderer.MultiBufferSource buffers, RenderType type) {
         VertexConsumer vc = buffers.getBuffer(type);
-        return vc instanceof BufferBuilder bb && EntityBatch.typeOf(bb) == type ? bb : null;
+        return unwrap(vc) instanceof BufferBuilder bb && EntityBatch.typeOf(bb) == type ? bb : null;
     }
 
     // ------------------------------------------------------------------ persistent records (mode 5, KineticResident)
@@ -1245,6 +1252,18 @@ public final class PartBatch {
         draws++;
         q.n = 0;
         q.maxIndices = 0;
+    }
+
+    /** Embium hands out a wrapper around the source's builder; records are queued against the builder itself. */
+    public static VertexConsumer unwrap(VertexConsumer vc) {
+        return RendererBridge.unwrap(vc);
+    }
+
+    /** Whether a model part written into this buffer would be taken (capture): then the fast part writer stands aside. */
+    public static boolean accepts(VertexConsumer buffer) {
+        buffer = unwrap(buffer);
+        return buffer instanceof RecordingBuilder rb ? partsInJobs && rb.type != null && ParallelRender.jobParts() != null && !ShaderPack.on()
+                : batchedType(buffer) != null;
     }
 
     /** The buffer's render type when it is a batch (EntityBatch) PartBatch can draw from VRAM, on the render thread. */

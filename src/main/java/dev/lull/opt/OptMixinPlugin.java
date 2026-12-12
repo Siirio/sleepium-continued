@@ -22,7 +22,7 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
         if (!sleep$decide(targetClassName, mixinClassName)) return false;
         boolean gaveWay = dev.lull.optsupport.MixinYield.yields(targetClassName, mixinClassName)
                 || dev.lull.optsupport.MixinYield.needsYielded(mixinClassName) || sleep$givesWayToDfc(mixinClassName)
-                || sleep$needsCompanion(mixinClassName);
+                || sleep$needsCompanion(mixinClassName) || dev.lull.optsupport.HotspotHooks.givesWay(mixinClassName);
         if (gaveWay) dev.lull.optsupport.HookFlags.gaveWay(mixinClassName);   // (the parallel runs' guards say why only for these)
         return !gaveWay;
     }
@@ -44,6 +44,11 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
             System.out.println("[sleep/opt] ChunkIoRegionMixin not applied: it needs ChunkIoWorkerMixin, which gave way to another mod");
             return true;
         }
+        // holding the other writer back is only worth it where our own drawing applied
+        if (mixinClassName.endsWith(".HoldModelPartWriterMixin"))
+            return dev.lull.optsupport.MixinYield.isUnavailable("net.minecraft.client.model.geom.ModelPart", "dev.lull.opt.PartBatchMixin");
+        if (mixinClassName.endsWith(".HoldEntityBufferingMixin"))
+            return dev.lull.optsupport.MixinYield.isUnavailable("net.minecraft.client.renderer.MultiBufferSource$BufferSource", "dev.lull.opt.EntityBatchMixin");
         if (mixinClassName.endsWith(".BlockMeshMemoMixin")) {
             if (!dev.lull.optsupport.MixinYield.wouldYield("net.minecraft.client.renderer.LevelRenderer", "dev.lull.opt.BlockMeshDirtyMixin")) return false;
             System.out.println("[sleep/opt] BlockMeshMemoMixin not applied: it needs BlockMeshDirtyMixin's section-dirty marks, which gave way to another mod");
@@ -189,6 +194,10 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.EntityBatchMixin");
         if (simple.equals("RenderCacheBlockEntityMixin") || simple.equals("RenderCacheClockMixin") || simple.equals("BufferBuilderAccessor") || simple.equals("BufferSourceAccessor") || simple.equals("BufferSourceListenerMixin"))
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.RenderCacheMixin");
+        if (simple.equals("HoldEntityBufferingMixin"))   // vanilla's buffer source serves entity batching only
+            on = Boolean.getBoolean("lab.opt.HoldEntityBufferingMixin") && Boolean.getBoolean("lab.opt.EntityBatchMixin");
+        if (simple.equals("HoldModelPartWriterMixin"))   // part of part drawing
+            on = Boolean.getBoolean("lab.opt.PartBatchMixin");
         if (simple.equals("ChunkMultiDrawCompatMixin"))   // part of chunk multi-draw
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.ChunkMultiDrawMixin");
         if (simple.equals("ShaderSamplerNamesMixin"))   // part of the sampler cache flag
@@ -198,7 +207,14 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
         if (simple.equals("BufferBuilderAccessor") || simple.equals("BufferSourceAccessor"))
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.RenderCacheMixin") || Boolean.getBoolean("lab.opt.ParallelEntitiesMixin")
                     || Boolean.getBoolean("lab.opt.ParticleGpuMixin")
-                    || Boolean.getBoolean("lab.opt.PartBatchMixin") || Boolean.getBoolean("lab.opt.BlockMeshMemoMixin") || Boolean.getBoolean("lab.opt.ShaderLightMixin");
+                    || Boolean.getBoolean("lab.opt.PartBatchMixin") || Boolean.getBoolean("lab.opt.BlockMeshMemoMixin") || Boolean.getBoolean("lab.opt.ShaderLightMixin")
+                    || Boolean.getBoolean("lab.opt.ReLibPairedFastMixin");
+        if (simple.startsWith("WakesTexturePool"))   // the pool and its emptying when Wakes resets (all-switches plan T)
+            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.WakesTexturePoolMixin");
+        if (simple.startsWith("WhitecapColumnMemo"))   // the memo and its one-frame lifetime (all-switches plan W)
+            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.WhitecapColumnMemoMixin");
+        if (simple.equals("IrisDimensionShareCheckMixin"))   // the check mode of the shared dimension id only (all-switches plan D)
+            on = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.IrisDimensionShareMixin")) && Boolean.getBoolean("lab.verify.IrisDimensionShareMixin");
         if (simple.equals("VertexSortDirectMixin") || simple.equals("MeshDataAccessor"))   // part of the radix sort flag
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.VertexSortRadixMixin");
         if (simple.equals("SectionListsMixin") || simple.equals("LevelRendererVisibleAccessor"))   // needs the multi-draw entry slots
@@ -299,6 +315,25 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.AmbientParticleSkipMixin");
         if (simple.equals("LevelNeighborUpdaterAccessor"))
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.NeighborNotifySkipMixin");
+        if (simple.startsWith("LoadingFade"))   // one feature: no fade of the loading and title screens
+            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.LoadingFade");
+        if (simple.startsWith("ShadowSkip"))   // one feature: small things left out of the shader mod's shadow map
+            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.ShadowSkip");
+        // merged mods: their own jar beside this one keeps the job
+        if (simple.startsWith("AlternateCurrent")) on = sleep$merged("alternatecurrent", "alternate_current");
+        if (simple.startsWith("HudBatch")) on = sleep$merged("hudbatch", "immediatelyfast");
+        if (simple.startsWith("SkyBlend")) on = sleep$merged("skyblend", "badoptimizations");
+        if (simple.startsWith("ParticleCore")) on = sleep$merged("particlecore", "particle_core");
+        if (simple.startsWith("Clumps")) on = sleep$merged("clumps", "clumps");
+        if (simple.startsWith("BiomeSearch")) on = sleep$merged("biomesearch", "biomespy");
+        if (simple.startsWith("Fullbright")) on = sleep$merged("fullbright", "optimized_fullbright");
+        if (simple.startsWith("StructureLayout")) on = sleep$merged("structurelayout", "structure_layout_optimizer");
+        if (simple.startsWith("FastFurnace")) on = sleep$merged("fastfurnace", "fastfurnace");
+        if (simple.startsWith("FastWorkbench")) on = sleep$merged("fastworkbench", "fastbench");
+        if (simple.startsWith("FastQuit")) on = sleep$merged("fastquit", "fastquit");
+        if (simple.startsWith("NoSpawnChunks")) on = sleep$merged("nospawnchunks", "ksyxis");
+        if (simple.equals("ShaderBinaryBindMixin"))
+            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.ShaderBinaryCacheMixin");
         // both replace Util's pools: LabPools wins when both are requested
         if (on && simple.equals("PersistentPoolsMixin")
                 && (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.LabPoolsMixin"))) on = false;
@@ -324,6 +359,12 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
             System.out.println("[sleep/opt] applying " + simple + " -> " + targetClassName);
         }
         return on;
+    }
+
+    /** lab.merged.<name>, unless the mod it was merged from is installed itself */
+    private static boolean sleep$merged(String name, String modId) {
+        var mods = net.minecraftforge.fml.loading.LoadingModList.get();
+        return Boolean.getBoolean("lab.merged." + name) && (mods == null || mods.getModFileById(modId) == null);
     }
 
     private static Boolean anyOn;

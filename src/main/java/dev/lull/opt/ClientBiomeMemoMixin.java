@@ -77,6 +77,11 @@ public abstract class ClientBiomeMemoMixin implements LevelReader, dev.lull.opts
     }
 
     @Override
+    public int sleep$biomeEpoch() {
+        return sleep$epoch;
+    }
+
+    @Override
     public String sleep$biomeReport() {
         return "biome memo: hits " + sleep$hits + ", misses " + sleep$misses + ", clears " + sleep$clears;
     }

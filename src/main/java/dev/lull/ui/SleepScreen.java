@@ -119,6 +119,10 @@ public final class SleepScreen extends Screen {
     /** the shaders page's Use buttons by pack (null: none), for the probe */
     private final Map<String, Button> useButtons = new HashMap<>();
 
+    private static MutableComponent name(SleepOptions.Option o) {
+        return Component.translatableWithFallback(o.labelKey(), o.shortName());
+    }
+
     /** the Flags page, searching for name */
     private void goTo(String name) {
         page = FLAGS;
@@ -263,8 +267,8 @@ public final class SleepScreen extends Screen {
             List<SleepOptions.Option> opts = own(e.getValue()).stream().filter(SleepOptions.Option::byDefault).toList();
             if (opts.isEmpty()) continue;
             Button toggle = Button.builder(Component.empty(), x -> {
-                boolean allOn = opts.stream().filter(o -> !SleepConfig.locked(o.key())).allMatch(o -> desired.get(o.key()));
-                for (SleepOptions.Option o : opts) if (!SleepConfig.locked(o.key())) desired.put(o.key(), !allOn);
+                boolean allOn = opts.stream().filter(o -> !fixed(o.key())).allMatch(o -> desired.get(o.key()));
+                for (SleepOptions.Option o : opts) if (!fixed(o.key())) desired.put(o.key(), !allOn);
             }).size(70, 20).build();
             String g = e.getKey();
             list.add(new Row(() -> Component.translatable("sleepium.ui.group." + g), () -> {
@@ -301,13 +305,18 @@ public final class SleepScreen extends Screen {
 
     private static final Set<String> CLIENT_RENDER = Set.of("chunks", "entities_render", "lighting");
 
+    /** not for the presets and group switches to change: locked, or without effect next to Embium */
+    private static boolean fixed(String key) {
+        return SleepConfig.locked(key) || dev.lull.optsupport.RendererRules.replaced(key);
+    }
+
     /**
      * maximum: the tested set and the experimental flags; recommended: the tested set; compatible: the tested set but
      * the client's rendering groups (for other rendering mods); off: vanilla. Launch flags are left as they are.
      */
     private void preset(String p) {
         for (SleepOptions.Option o : SleepOptions.all()) {
-            if (!o.partOf().isEmpty() || SleepConfig.locked(o.key())) continue;
+            if (!o.partOf().isEmpty() || fixed(o.key())) continue;
             boolean v = switch (p) {
                 case "maximum" -> true;
                 case "compatible" -> o.byDefault() && !CLIENT_RENDER.contains(o.group());
@@ -322,7 +331,7 @@ public final class SleepScreen extends Screen {
         outer:
         for (String p : new String[] {"maximum", "recommended", "compatible", "off"}) {
             for (SleepOptions.Option o : SleepOptions.all()) {
-                if (!o.partOf().isEmpty() || SleepConfig.locked(o.key())) continue;
+                if (!o.partOf().isEmpty() || fixed(o.key())) continue;
                 boolean v = switch (p) {
                     case "maximum" -> true;
                     case "compatible" -> o.byDefault() && !CLIENT_RENDER.contains(o.group());
@@ -339,7 +348,7 @@ public final class SleepScreen extends Screen {
     /** for a bug report: versions, the machine, the pack, the flags changed from the defaults (clipboard) */
     private String report() {
         StringBuilder sb = new StringBuilder("Sleepium report\n");
-        var sleepium = net.minecraftforge.fml.ModList.get().getModContainerById("sleepium");
+        var sleepium = net.minecraftforge.fml.ModList.get().getModContainerById(dev.lull.SleepMod.MOD_ID);
         sb.append("Sleepium ").append(sleepium.map(c -> c.getModInfo().getVersion().toString()).orElse("?")).append(", Minecraft ")
                 .append(SharedConstants.getCurrentVersion().getName()).append(", Forge ")
                 .append(net.minecraftforge.fml.ModList.get().getModContainerById("forge").map(c -> c.getModInfo().getVersion().toString()).orElse("?")).append('\n');
@@ -412,10 +421,12 @@ public final class SleepScreen extends Screen {
                     Component.translatable("sleepium.ui.group." + group + ".desc"), new AbstractWidget[0]));            if (group.equals("threads")) fillCores();
         }
         for (SleepOptions.Option o : opts) {
-            if (group == null && !f.isEmpty() && !o.shortName().toLowerCase(Locale.ROOT).contains(f) && !o.key().toLowerCase(Locale.ROOT).contains(f)
+            if (group == null && !f.isEmpty() && !o.shortName().toLowerCase(Locale.ROOT).contains(f) && !name(o).getString().toLowerCase(Locale.ROOT).contains(f)
+                    && !o.key().toLowerCase(Locale.ROOT).contains(f)
                     && !o.group().toLowerCase(Locale.ROOT).contains(f) && !o.description().toLowerCase(Locale.ROOT).contains(f))
                 continue;
             boolean locked = SleepConfig.locked(o.key());
+            boolean replaced = dev.lull.optsupport.RendererRules.replaced(o.key());
             boolean part = !o.partOf().isEmpty();
             String parent = part ? o.partOf().get(0) : null;
             String parentName = part ? parent.substring(parent.lastIndexOf('.') + 1).replaceAll("Mixin$", "") : null;
@@ -426,11 +437,12 @@ public final class SleepScreen extends Screen {
                 if (part) goTo(parentName);
                 else desired.put(o.key(), !desired.get(o.key()));
             }).size(70, 20).build();
-            toggle.active = !locked && (!part || parentShown);
-            MutableComponent tip = Component.literal(o.shortName()).withStyle(ChatFormatting.WHITE).append(" ")
-                    .append(Component.literal(o.key()).withStyle(ChatFormatting.DARK_GRAY)).append("\n")
-                    .append(o.description().isEmpty() ? Component.translatable("sleepium.ui.nodesc") : Component.literal(o.description()))
+            toggle.active = !locked && !replaced && (!part || parentShown);
+            MutableComponent tip = name(o).withStyle(ChatFormatting.WHITE).append(" ")
+                    .append(Component.literal(o.key().startsWith("lab.merged.") ? "" : o.key()).withStyle(ChatFormatting.DARK_GRAY)).append("\n")
+                    .append(o.mayDiffer() ? Component.translatable(o.labelKey() + ".tip") : optionText(o))
                     .append(" ").append(Component.translatable(o.byDefault() ? "sleepium.ui.default.on" : "sleepium.ui.default.off").withStyle(ChatFormatting.DARK_GRAY));
+            if (replaced) tip.append(" ").append(Component.translatable("sleepium.ui.replaced").withStyle(ChatFormatting.GOLD));
             if (locked) tip.append(" ").append(Component.translatable(SleepConfig.packLocked(o.key()) ? "sleepium.ui.lockedPack" : "sleepium.ui.locked", o.key()).withStyle(ChatFormatting.GOLD));
             String src = SleepConfig.source(o.key());
             if (src.equals("pack")) tip.append(" ").append(Component.translatable("sleepium.ui.source.pack").withStyle(ChatFormatting.AQUA));
@@ -438,11 +450,11 @@ public final class SleepScreen extends Screen {
             String parts = String.join(", ", o.partOf().stream().map(k -> k.substring(k.lastIndexOf('.') + 1).replaceAll("Mixin$", "")).toList());
             if (part) tip.append(" ").append((parentShown ? Component.translatable("sleepium.ui.partof.tip", parts)
                     : Component.translatable("sleepium.ui.partof.hidden", parts, parent)).withStyle(ChatFormatting.AQUA));
-            MutableComponent label = Component.literal(o.shortName());
+            MutableComponent label = name(o);
             if (part) label.append(Component.translatable("sleepium.ui.partof", parts).withStyle(ChatFormatting.DARK_GRAY));
             if (!o.byDefault()) label.append(Component.translatable("sleepium.ui.experimental").withStyle(ChatFormatting.DARK_AQUA));
             list.add(new Row(() -> label, () -> {
-                toggle.setMessage(on(part ? effective(o.partOf().get(0)) : desired.get(o.key())));
+                toggle.setMessage(on(!replaced && (part ? effective(o.partOf().get(0)) : desired.get(o.key()))));
                 return !part && restartNeeded(o.key()) ? Component.translatable("sleepium.ui.restart.short").withStyle(ChatFormatting.YELLOW) : null;
             }, tip, toggle));
         }
@@ -521,7 +533,7 @@ public final class SleepScreen extends Screen {
                 String key = n.suspects().get(0);
                 desired.put(key, false);   // it stays off (the player's file, on Done)
                 BISECT_KEEP.add(key);
-                String name = SleepOptions.all().stream().filter(o -> o.key().equals(key)).map(SleepOptions.Option::shortName).findFirst().orElse(key);
+                String name = SleepOptions.all().stream().filter(o -> o.key().equals(key)).map(o -> name(o).getString()).findFirst().orElse(key);
                 bisectNote = Component.translatable("sleepium.ui.bisect.found", name, key, key + "=false").withStyle(ChatFormatting.GREEN);
             }
         } else bisectNote = Component.translatable("sleepium.ui.bisect.next", n.off().size(), n.roundsLeft()).withStyle(ChatFormatting.YELLOW);
@@ -601,7 +613,7 @@ public final class SleepScreen extends Screen {
     private static List<String[]> modList() {
         List<String[]> out = new ArrayList<>();
         for (var m : net.minecraftforge.fml.ModList.get().getMods()) {
-            if (m.getModId().equals("sleepium")) continue;
+            if (m.getModId().equals(dev.lull.SleepMod.MOD_ID)) continue;
             out.add(new String[] {m.getModId(), m.getDisplayName()});
         }
         return out;
@@ -981,6 +993,13 @@ public final class SleepScreen extends Screen {
         protected int getScrollbarPosition() {
             return x0 + width - 6;
         }
+    }
+
+    /** an option's description: the language file's line sleepium.opt.&lt;flag name&gt; when it has one, else the generated text */
+    private static Component optionText(SleepOptions.Option o) {
+        String key = "sleepium.opt." + o.key().substring(o.key().lastIndexOf('.') + 1);
+        if (net.minecraft.client.resources.language.I18n.exists(key)) return Component.translatable(key);
+        return o.description().isEmpty() ? Component.translatable("sleepium.ui.nodesc") : Component.literal(o.description());
     }
 
     /** a label (computed each frame, as the status line beside it, which also updates the buttons), a description, buttons at the right */

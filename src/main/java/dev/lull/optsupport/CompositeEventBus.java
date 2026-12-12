@@ -207,8 +207,21 @@ public final class CompositeEventBus extends EventBus {
         return postFull1(event);
     }
 
+    /**
+     * The run lock is the server's: only the server thread and its workers (ServerReactor) tick the run's mobs and items.
+     * The client's threads (the render thread, the frame thread, the client pools) post their own events, which vanilla
+     * already runs beside the server thread's; under the lock they waited for every server worker's listener - in a
+     * world join with the server behind, the server runs back to back and the client tick took seconds (bench 12-09,
+     * Spark: 18 % of the render thread waiting here).
+     */
+    private static boolean serverSide() {
+        if (ServerReactor.onWorker()) return true;
+        net.minecraft.server.MinecraftServer s = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        return s == null || s.isSameThread();
+    }
+
     private boolean postFull1(Event event) {
-        if (SpecTicks.FAST && (SpecTicks.running() || ServerParallelItems.running())) {
+        if (SpecTicks.FAST && (SpecTicks.running() || ServerParallelItems.running()) && serverSide()) {
             synchronized (RUN_POSTS) {
                 lockedPosts++;
                 return postFull0(event);

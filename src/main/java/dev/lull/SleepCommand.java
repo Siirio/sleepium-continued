@@ -263,6 +263,14 @@ public final class SleepCommand {
                                     say(ctx, "sleep: net measurement started");
                                     return 1;
                                 }))))
+                .then(Commands.literal("layout")   // test only: the pieces of every structure started around here, as planned
+                        .then(Commands.argument("chunks", IntegerArgumentType.integer(0, 128)).executes(ctx -> {
+                            String r = layoutHash(ctx.getSource().getLevel(), new net.minecraft.world.level.ChunkPos(
+                                    net.minecraft.core.BlockPos.containing(ctx.getSource().getPosition())), IntegerArgumentType.getInteger(ctx, "chunks"));
+                            System.out.println("[sleep] " + r);
+                            say(ctx, r);
+                            return 1;
+                        })))
                 .then(Commands.literal("hash")
                         .then(Commands.argument("x1", IntegerArgumentType.integer()).then(Commands.argument("y1", IntegerArgumentType.integer())
                         .then(Commands.argument("z1", IntegerArgumentType.integer()).then(Commands.argument("x2", IntegerArgumentType.integer())
@@ -663,5 +671,30 @@ public final class SleepCommand {
             ents = rows.size();
         }
         return String.format(Locale.ROOT, "region hash %016x (block entities %d, entities %d, game time %d)", h, bes, ents, level.getGameTime());
+    }
+
+    private static String layoutHash(ServerLevel level, net.minecraft.world.level.ChunkPos centre, int radius) {
+        var context = net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext.fromLevel(level);
+        var names = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+        List<String> rows = new java.util.ArrayList<>();
+        int pieces = 0;
+        for (int x = centre.x - radius; x <= centre.x + radius; x++) {
+            for (int z = centre.z - radius; z <= centre.z + radius; z++) {
+                var chunk = level.getChunk(x, z, net.minecraft.world.level.chunk.ChunkStatus.STRUCTURE_STARTS);
+                for (var e : chunk.getAllStarts().entrySet()) {
+                    if (!e.getValue().isValid()) continue;
+                    StringBuilder row = new StringBuilder(names.getKey(e.getKey()) + " " + x + " " + z);
+                    for (var piece : e.getValue().getPieces()) {
+                        row.append(' ').append(canonNbt(piece.createTag(context)));
+                        pieces++;
+                    }
+                    rows.add(row.toString());
+                }
+            }
+        }
+        java.util.Collections.sort(rows);
+        long h = 1;
+        for (String r : rows) h = h * 31 + r.hashCode();
+        return String.format(Locale.ROOT, "layout hash %016x (structures %d, pieces %d)", h, rows.size(), pieces);
     }
 }

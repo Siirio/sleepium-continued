@@ -1,0 +1,31 @@
+package dev.lull.merged.compat.mixin.elysiumapi;
+
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import dev.lull.merged.compat.core.ElysiumReplacement;
+import net.jadenxgamer.elysium_api.impl.biome.ElysiumBiomeSource;
+import net.minecraft.core.Holder;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
+import net.minecraft.world.level.biome.Climate.Sampler;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+@Mixin(
+   value = {MultiNoiseBiomeSource.class},
+   priority = 1500
+)
+public abstract class MixinMultiNoiseBiomeSourceReplacers {
+   @ModifyReturnValue(
+      method = {"getNoiseBiome(IIILnet/minecraft/world/level/biome/Climate$Sampler;)Lnet/minecraft/core/Holder;"},
+      at = {@At("RETURN")}
+   )
+   private Holder<Biome> sleepc$applyBiomeReplacers(Holder<Biome> original, int x, int y, int z, Sampler sampler) {
+      if (original != null && (Object)this instanceof ElysiumBiomeSource source && source.getDimension() != null) {
+         RegistryAccess access = ElysiumReplacement.access();
+         return access == null ? original : ElysiumReplacement.replace(x, z, original, source.getDimension(), source.getWorldSeed(), access);
+      } else {
+         return original;
+      }
+   }
+}

@@ -20,4 +20,10 @@ public final class ServerReactor {
         }
         return pool;
     }
+
+    /** the calling thread is one of this pool's workers (false before the pool exists) */
+    public static boolean onWorker() {
+        LabRuntime p = pool;
+        return p != null && p.inWorker();
+    }
 }

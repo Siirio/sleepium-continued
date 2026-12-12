@@ -116,6 +116,7 @@
 -Dlab.opt.SkullSetShareMixin=true
 -Dlab.opt.ItemRendererSetBewlrMixin=true
 -Dlab.opt.PartBatchMixin=true
+-Dlab.opt.HoldEntityBufferingMixin=true
 -Dlab.opt.PartDrawMixin=true
 -Dlab.opt.PartFrameMixin=true
 -Dlab.opt.PartTypeMixin=true
@@ -287,3 +288,62 @@
 # isInWall without its stream where the collision masks show no colliding block at the eyes (exact; Xeons 30k pigs -4.3 %, 11-23)
 -Dlab.opt.InWallMaskMixin=true
 -Dlab.opt.PostProcessStaticMixin=true
+# resource loading
+# zip resource packs listed from an index of their folders
+-Dlab.opt.PackIndexMixin=true
+# model and block state files read in a few long background tasks
+-Dlab.opt.ModelParseBatchMixin=true
+# mipmaps made on several threads
+-Dlab.opt.ParallelMipmapMixin=true
+# linked shader programs kept on disk
+-Dlab.opt.ShaderBinaryCacheMixin=true
+# no fade of the loading screen and the first title screen (looks different from vanilla)
+-Dlab.opt.LoadingFade=true
+
+# with a shader pack: sign text, banner patterns, glint and framed maps left out of the shadow map
+-Dlab.opt.ShadowSkip=true
+
+# particles wholly behind the camera are not built
+-Dlab.opt.ParticleBehindCullMixin=true
+
+# mods merged into this one
+# redstone dust updated a network at a time (update order differs from vanilla)
+-Dlab.merged.alternatecurrent=true
+# particles beyond the render distance not built; counts and chances as vanilla unless set
+-Dlab.merged.particlecore=true
+-Dlab.merged.skyblend=true
+# experience orbs near each other join into one and are picked up at once
+-Dlab.merged.clumps=true
+-Dlab.merged.biomesearch=true
+-Dlab.merged.geothrottle=true
+# GeckoLib animation, bone walk and vertex writing with less work
+-Dlab.merged.geofast=true
+# faster jigsaw structure layout (same seed gives vanilla's pieces: tools/layout_exactness.py)
+-Dlab.merged.structurelayout=true
+# a furnace remembers an input with no recipe; crafting grids try the last recipe first
+-Dlab.merged.fastfurnace=true
+-Dlab.merged.fastworkbench=true
+# back to the menu while the world saves (tried: leave and rejoin keeps what was built)
+-Dlab.merged.fastquit=true
+# no chunks held loaded around the world spawn
+-Dlab.merged.nospawnchunks=true
+# the whole world lit (G turns it off), the client's light work skipped meanwhile
+-Dlab.merged.fullbright=true
+# screen elements (hotbar, hearts, chat...) drawn in batches
+-Dlab.merged.hudbatch=true
+# speed-ups for mods of the pack (each one: config/sleepium-compat.toml)
+-Dlab.merged.compat=true
+
+# all-switches plan (2026-12-08/09): six hot paths, each with a check mode -Dlab.verify.<Name>=true; on after their bench checks (0 mismatches)
+# C2ME's autosave writes one chunk outside its own lock, so the server's chunk work does not wait behind the save
+-Dlab.opt.AutosaveOutsideLockMixin=true
+# Forge's multipart loop in Level.getEntities skipped for class tests no part entity can pass
+-Dlab.opt.PartLoopSkipMixin=true
+# Wakes' wake textures reuse closed GL texture names instead of making a new one per wake
+-Dlab.opt.WakesTexturePoolMixin=true
+# Whitecap's column lookups answered once per frame for dark or missing columns
+-Dlab.opt.WhitecapColumnMemoMixin=true
+# Re-Lib's model batches written in bulk into the buffers of its bloom pair (gives way to shader mods' vertex hooks)
+-Dlab.opt.ReLibPairedFastMixin=true
+# Emberlens keeps its shader pipeline at world join when the dimension is the same
+-Dlab.opt.IrisDimensionShareMixin=true

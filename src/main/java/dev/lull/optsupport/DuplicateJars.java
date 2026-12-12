@@ -33,7 +33,7 @@ public final class DuplicateJars {
                             var e = z.getEntry(toml);
                             if (e == null) continue;
                             String t = new String(z.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8);
-                            if (t.matches("(?s).*modId\\s*=\\s*\"sleepium\".*")) {
+                            if (t.matches("(?s).*modId\\s*=\\s*\"" + dev.lull.SleepMod.MOD_ID + "\".*")) {
                                 out.add(p.getFileName().toString());
                                 break;
                             }
@@ -55,7 +55,7 @@ public final class DuplicateJars {
     /** the jar the loader took */
     public static String used() {
         try {
-            return net.minecraftforge.fml.ModList.get().getModFileById("sleepium").getFile().getFilePath().getFileName().toString();
+            return net.minecraftforge.fml.ModList.get().getModFileById(dev.lull.SleepMod.MOD_ID).getFile().getFilePath().getFileName().toString();
         } catch (Throwable t) {
             return "?";
         }

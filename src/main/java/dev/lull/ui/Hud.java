@@ -24,7 +24,8 @@ import net.minecraft.client.gui.GuiGraphics;
  * <p>No cost when off, little when on: each widget's data is gathered only while it is shown; GC pauses arrive as the
  * JVM's notifications (no polling); the threads' census runs once a second off the render thread; the drawing is
  * redone a few times a second and replayed from its vertices in between (HudReplay, as the F3 cache). Stutters go to
- * logs/sleepium-stutters.log while the stutter widget is shown (or -Dsleep.stutterLog=true).
+ * logs/sleepium-stutters.log while the stutter widget is shown (or -Dsleep.stutterLog=true); with the stutter catcher on
+ * (sleep.stutterSamples, StutterSampler) each line also gets what the game was doing during the slow frame.
  */
 public final class Hud {
     private Hud() {}
@@ -79,6 +80,7 @@ public final class Hud {
                     if (xy.length == 2) setPos(k.substring(8), Float.parseFloat(xy[0].trim()), Float.parseFloat(xy[1].trim()));
                 }
                 if (k.equals("zoom.enabled")) Zoom.enabled = Boolean.parseBoolean(v);
+                if (k.equals("fullbright.on")) dev.lull.merged.fullbright.Fullbright.on = Boolean.parseBoolean(v);
                 if (k.equals("zoom.smoothCamera")) Zoom.smoothCamera = Boolean.parseBoolean(v);
                 if (k.equals("zoom.smoothTransition")) Zoom.smoothTransition = Boolean.parseBoolean(v);
             }
@@ -99,6 +101,7 @@ public final class Hud {
         for (var e : new java.util.TreeMap<>(POS).entrySet())
             sb.append("hud.pos.").append(e.getKey()).append('=').append(String.format(Locale.ROOT, "%.4f,%.4f", e.getValue()[0], e.getValue()[1])).append('\n');
         sb.append("zoom.enabled=").append(Zoom.enabled).append('\n');
+        sb.append("fullbright.on=").append(dev.lull.merged.fullbright.Fullbright.on).append('\n');
         sb.append("zoom.smoothCamera=").append(Zoom.smoothCamera).append('\n');
         sb.append("zoom.smoothTransition=").append(Zoom.smoothTransition).append('\n');
         try {
@@ -221,7 +224,7 @@ public final class Hud {
     private static int stutterAt, stutterCount;
 
     private static boolean framesWanted() {
-        return LOG_ALWAYS || shown("fps") || shown("graph") || shown("stutters");
+        return LOG_ALWAYS || StutterSampler.ON || shown("fps") || shown("graph") || shown("stutters");
     }
 
     /** a frame begins (RenderFrameEvent.Pre): the last frame's time and what was in it */
@@ -232,6 +235,7 @@ public final class Hud {
         }
         gcListen();
         long now = System.nanoTime();
+        String samples = StutterSampler.ON ? StutterSampler.frameStart(now) : "";   // the last frame's, if it ran past the catcher's threshold
         if (frameStart != 0) {
             long d = now - frameStart, gc = GC_PAUSE.getAndSet(0);
             FRAME[at] = d;
@@ -239,7 +243,7 @@ public final class Hud {
             GC[at] = gc;
             at = (at + 1) % N;
             if (count < N) count++;
-            if (count > 30 && d > Math.max(2 * medianNs, medianNs + 17_000_000L)) stutter(now, d, tickInFrame, gc);
+            if (count > 30 && d > Math.max(2 * medianNs, medianNs + 17_000_000L)) stutter(now, d, tickInFrame, gc, samples);
         } else GC_PAUSE.set(0);
         frameStart = now;
         tickInFrame = 0;
@@ -254,7 +258,7 @@ public final class Hud {
         tickStart = 0;
     }
 
-    private static void stutter(long now, long total, long tick, long gc) {
+    private static void stutter(long now, long total, long tick, long gc, String samples) {
         long[] s = STUTTERS[stutterAt];
         s[0] = now;
         s[1] = total;
@@ -262,9 +266,10 @@ public final class Hud {
         s[3] = gc;
         stutterAt = (stutterAt + 1) % STUTTERS.length;
         if (stutterCount < STUTTERS.length) stutterCount++;
-        if (LOG_ALWAYS || shown("stutters")) {
+        if (LOG_ALWAYS || StutterSampler.ON || shown("stutters")) {
             String line = String.format(Locale.ROOT, "%s frame %.1f ms (median %.2f): client tick %.1f, GC %.1f, the rest %.1f; fps %d%n",
-                    java.time.LocalTime.now().withNano(0), total / 1e6, medianNs / 1e6, tick / 1e6, gc / 1e6, Math.max(0, total - tick - gc) / 1e6, Minecraft.getInstance().getFps());
+                    java.time.LocalTime.now().withNano(0), total / 1e6, medianNs / 1e6, tick / 1e6, gc / 1e6, Math.max(0, total - tick - gc) / 1e6, Minecraft.getInstance().getFps())
+                    + samples;
             java.util.concurrent.CompletableFuture.runAsync(() -> {
                 try {
                     Path log = Minecraft.getInstance().gameDirectory.toPath().resolve("logs").resolve("sleepium-stutters.log");

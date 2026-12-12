@@ -18,6 +18,26 @@ public final class GeoMixinPlugin implements IMixinConfigPlugin {
     private static final boolean ON = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.GeoParallelMixin"))
             && (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.ParallelEntitiesMixin"));
 
+    /** GeoThrottleMixin: lab.merged.geothrottle, unless the mod it stands for is installed itself */
+    private static boolean throttle() {
+        var mods = net.minecraftforge.fml.loading.LoadingModList.get();
+        return Boolean.getBoolean("lab.merged.geothrottle")
+                && (mods == null || mods.getModFileById("geckolib_animation_optimizer") == null);
+    }
+
+    /**
+     * GeoFast*Mixin: lab.merged.geofast, unless the mod they are ported from is installed; the quad writer needs Embium.
+     * Collections of Optimizations replaces the quad writer and the queue setup itself (once gbf is gone), so next to it
+     * only the bone walk is ours: one owner for each method.
+     */
+    private static boolean fast(String mixin) {
+        var mods = net.minecraftforge.fml.loading.LoadingModList.get();
+        if (!Boolean.getBoolean("lab.merged.geofast") || mods == null || mods.getModFileById("gbf") != null) return false;
+        boolean walk = mixin.endsWith(".GeoFastWalkMixin") || mixin.endsWith(".GeoFastUtilsMixin") || mixin.endsWith(".GeoFastArmorMixin");
+        if (!walk && mods.getModFileById("collections_of_optimizations") != null) return false;
+        return !mixin.endsWith(".GeoFastQuadMixin") || mods.getModFileById("embeddium") != null;
+    }
+
     public static boolean geckoLib() {
         var mods = net.minecraftforge.fml.loading.LoadingModList.get();
         return mods != null && mods.getModFileById("geckolib") != null;
@@ -52,7 +72,7 @@ public final class GeoMixinPlugin implements IMixinConfigPlugin {
     }
 
     private boolean sleep$decide(String targetClassName, String mixinClassName) {
-        boolean on = (mixinClassName.endsWith(".GeoMarkersMixin") || mixinClassName.endsWith(".GeoBlendMixin") ? true : mixinClassName.endsWith(".GeoCubesMixin") ? PARTS : mixinClassName.contains(".GeoAnim") ? ANIM
+        boolean on = (mixinClassName.contains(".GeoFast") ? fast(mixinClassName) : mixinClassName.endsWith(".GeoThrottleMixin") ? throttle() : mixinClassName.endsWith(".GeoMarkersMixin") || mixinClassName.endsWith(".GeoBlendMixin") ? true : mixinClassName.endsWith(".GeoCubesMixin") ? PARTS : mixinClassName.contains(".GeoAnim") ? ANIM
                 : mixinClassName.endsWith(".MolangJitMixin") ? JIT : mixinClassName.endsWith(".KeyframeInternMixin") ? INTERN : mixinClassName.endsWith(".AnimStreamMixin") ? STREAM : ON) && geckoLib();
         if (on && mixinClassName.endsWith(".GeoModelWorkerMixin")) System.setProperty("sleep.adapter.geckolib", "true");   // ParallelRender may take GeckoLib renderers
         if (on) System.out.println("[sleep/opt] applying " + mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1) + " -> " + targetClassName);

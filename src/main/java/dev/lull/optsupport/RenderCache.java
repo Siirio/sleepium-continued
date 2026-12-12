@@ -888,7 +888,7 @@ public final class RenderCache {
             long tc = TIME ? System.nanoTime() : 0;
             if (TIME) tResidentOk += tc - tb;
             if (resident) {
-                PartBatch.queueResident(t, (BufferBuilder) vc, rec.resident(i), n, M, N);
+                PartBatch.queueResident(t, (BufferBuilder) PartBatch.unwrap(vc), rec.resident(i), n, M, N);
                 if (TIME) {
                     tQueue += System.nanoTime() - tc;
                     long[] c = CPU_TYPES.computeIfAbsent(t, k -> new long[4]);

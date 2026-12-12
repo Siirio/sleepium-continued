@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** part of ServerParallelItems: a worker's chunk lookup during a run, served from the chunks resolved before it. */
-@Mixin(ServerChunkCache.class)
+@Mixin(value = ServerChunkCache.class, priority = 900)   // (before C2ME's getChunk HEAD hook: it sends a worker's lookup to the waiting server thread)
 public abstract class ServerParallelItemsChunkMixin {
     @Shadow @Final Thread mainThread;
 

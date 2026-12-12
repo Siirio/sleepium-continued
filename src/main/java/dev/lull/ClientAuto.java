@@ -97,7 +97,7 @@ public final class ClientAuto {
     private static final String OPEN = System.getProperty("sleep.clientAuto.world");
     private static String overSeen;
     private static int overTicks;
-    private static final java.util.regex.Pattern CONFIRM = java.util.regex.Pattern.compile("(?i)\\s*(accept|done|next|ok|okay|continue|proceed|confirm|close|skip|i understand)\\s*");
+    private static final java.util.regex.Pattern CONFIRM = java.util.regex.Pattern.compile("(?i)\\s*(accept|done|next|ok|okay|continue|proceed|confirm|close|skip|i understand|select|Выбрать)\\s*");
 
     /** a screen over the world: its confirming button pressed (as a player would), else the screen closed */
     private static void dismiss(Minecraft mc, String name) {
@@ -342,7 +342,7 @@ public final class ClientAuto {
         if (AB != null) {
             abAt = ticks + (int) Math.round(Double.parseDouble(AB.substring(AB.indexOf('@') + 1)) * 20);
             dev.lull.optsupport.ClientCounters.freezeTextures = true;
-            Minecraft.getInstance().options.hideGui = true;
+            Minecraft.getInstance().options.hideGui = !Boolean.getBoolean("sleep.clientAuto.shotGui");   // shotGui: the HUD compared too
             Minecraft.getInstance().options.glintSpeed().set(0.0);   // the glint moves with the wall clock, not the ticks
         }
         if (SHOT_S >= 0) {
@@ -567,7 +567,10 @@ public final class ClientAuto {
     private static final int STOP_IN_TP = Integer.getInteger("sleep.clientAuto.stopInTp", -1);
     private static long meshedAt;
 
-    private enum Phase { TITLE, JOIN, SETTLE, SCENE_WAIT, RECORD, TP_WAIT_START, TP_WAIT_DONE, FINISH, DONE }
+    private static net.minecraft.core.BlockPos markAt;
+    private static boolean left;
+
+    private enum Phase { TITLE, JOIN, SETTLE, SCENE_WAIT, RECORD, TP_WAIT_START, TP_WAIT_DONE, FINISH, REJOIN, DONE }
 
     private static Phase phase = Phase.TITLE;
     private static int ticks, stableTicks, tpIndex;
@@ -688,6 +691,145 @@ public final class ClientAuto {
         });
     }
 
+    /**
+     * "!craft": a crafting table's work on the server player - three shift-crafts with a change of recipe between them,
+     * then one recipe-book fill. The logged line must be the same with the crafting speed-up on and off.
+     */
+    /** every class named in the file (one a line) loaded without being initialised: its mixins apply or fail now */
+    private static void loadClasses(String file) {
+        int loaded = 0, failed = 0;
+        try {
+            for (String name : java.nio.file.Files.readAllLines(java.nio.file.Path.of(file))) {
+                try {
+                    Class.forName(name.trim(), false, Minecraft.class.getClassLoader());
+                    loaded++;
+                } catch (Throwable e) {
+                    failed++;
+                    log("load failed: " + name + ": " + e);
+                }
+            }
+        } catch (java.io.IOException e) {
+            log("load list unreadable: " + e);
+        }
+        log("loaded " + loaded + " classes, " + failed + " failed");
+    }
+
+    /** "!cost": the time of one call of per-frame client work, to see what a cache in front of it could save */
+    private static void costProbe(Minecraft mc) {
+        var pos = mc.gameRenderer.getMainCamera().getPosition();
+        var gui = new net.minecraft.client.gui.GuiGraphics(mc, mc.renderBuffers().bufferSource());
+        var light = mc.gameRenderer.lightTexture();
+        mc.getToasts().clear();
+        var biomes = mc.level.getBiomeManager();
+        var at = pos.subtract(2.0, 2.0, 2.0).scale(0.25);   // (the cell getSkyColor blends around)
+        net.minecraft.util.CubicSampler.Vec3Fetcher sky = (x, y, z) ->
+                net.minecraft.world.phys.Vec3.fromRGB24(biomes.getNoiseBiomeAtQuart(x, y, z).value().getSkyColor());
+        var colours = new java.util.HashSet<net.minecraft.world.phys.Vec3>();
+        for (int x = -2; x < 4; x++)
+            for (int y = -2; y < 4; y++)
+                for (int z = -2; z < 4; z++)
+                    colours.add(sky.fetch((int) Math.floor(at.x) + x, (int) Math.floor(at.y) + y, (int) Math.floor(at.z) + z));
+        log("cost: sky colours around the camera: " + colours.size());
+        cost("sky blend alone", 5000, () -> net.minecraft.util.CubicSampler.gaussianSampleVec3(at, sky));
+        cost("sky colour", 5000, () -> mc.level.getSkyColor(pos, 1.0F));
+        cost("lightmap rebuild", 2000, () -> {
+            light.tick();
+            light.updateLightTexture(1.0F);
+        });
+        cost("field of view", 100000, () -> mc.player.getFieldOfViewModifier());
+        cost("toasts with none", 100000, () -> mc.getToasts().render(gui));
+        cost("renderer lookup", 100000, () -> mc.getEntityRenderDispatcher().getRenderer(mc.player));
+        cost("entity flags", 100000, () -> {
+            mc.player.isSprinting();
+            mc.player.getHealth();
+            mc.player.getPose();
+        });
+    }
+
+    private static void cost(String what, int times, Runnable call) {
+        for (int i = 0; i < times; i++) call.run();   // (warm-up)
+        long from = System.nanoTime();
+        for (int i = 0; i < times; i++) call.run();
+        log(String.format(java.util.Locale.ROOT, "cost: %s %.3f us", what, (System.nanoTime() - from) / 1000.0 / times));
+    }
+
+    private static void craftProbe(Minecraft mc) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        server.execute(() -> {
+            ServerPlayer sp = server.getPlayerList().getPlayer(mc.player.getUUID());
+            if (sp == null) return;
+            sp.getInventory().clearContent();
+            var menu = new net.minecraft.world.inventory.CraftingMenu(100, sp.getInventory(),
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(sp.level(), sp.blockPosition()));
+            sp.containerMenu = menu;
+            StringBuilder out = new StringBuilder("craft:");
+            for (var wood : new net.minecraft.world.item.Item[] {net.minecraft.world.item.Items.OAK_LOG,
+                    net.minecraft.world.item.Items.BIRCH_LOG, net.minecraft.world.item.Items.OAK_LOG}) {
+                menu.getSlot(1).set(new net.minecraft.world.item.ItemStack(wood, 40));
+                out.append(" result ").append(menu.getSlot(0).getItem());
+                menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, sp);
+                out.append(" then grid ").append(menu.getSlot(1).getItem()).append(';');
+            }
+            var table = server.getRecipeManager().byKey(new net.minecraft.resources.ResourceLocation("crafting_table")).orElseThrow();
+            sp.awardRecipes(java.util.List.of(table));
+            menu.handlePlacement(true, table, sp);
+            out.append(" book fill ").append(menu.getSlot(0).getItem()).append(" grid");
+            for (int i = 1; i <= 9; i++) out.append(' ').append(menu.getSlot(i).getItem());
+            out.append("; inventory");
+            for (var stack : sp.getInventory().items) if (!stack.isEmpty()) out.append(' ').append(stack);
+            menu.removed(sp);
+            sp.containerMenu = sp.inventoryMenu;
+            log(out.toString());
+        });
+    }
+
+    /**
+     * "!video" opens the renderer's video settings; "!video N" shows its page N (for a shot of every page); "!video N R"
+     * turns row R of page N over and applies it, as a click and Apply would
+     */
+    private static void videoPage(String cmd) {
+        Minecraft mc = Minecraft.getInstance();
+        String page = cmd.substring("!video".length()).trim();
+        try {
+            if (page.isEmpty()) {
+                mc.setScreen((net.minecraft.client.gui.screens.Screen) Class.forName("me.jellysquid.mods.sodium.client.gui.SodiumOptionsGUI")
+                        .getConstructor(net.minecraft.client.gui.screens.Screen.class).newInstance((Object) null));
+                return;
+            }
+            var screen = mc.screen;
+            java.lang.reflect.Field pages = screen.getClass().getDeclaredField("pages"), selected = screen.getClass().getDeclaredField("tabFrameSelectedTab");
+            pages.setAccessible(true);
+            selected.setAccessible(true);
+            java.util.List<?> list = (java.util.List<?>) pages.get(screen);
+            String[] at = page.split(" ");
+            Object one = list.get(Integer.parseInt(at[0]));
+            if (at.length > 1) {
+                flipRow(((java.util.List<?>) one.getClass().getMethod("getOptions").invoke(one)).get(Integer.parseInt(at[1])));
+                return;
+            }
+            Object name = one.getClass().getMethod("getName").invoke(one);
+            @SuppressWarnings("unchecked")
+            var reference = (java.util.concurrent.atomic.AtomicReference<Object>) selected.get(screen);
+            reference.set(name);
+            screen.resize(mc, screen.width, screen.height);
+            log("video page " + page + " of " + list.size() + ": " + ((net.minecraft.network.chat.Component) name).getString());
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            log("video page failed: " + e);
+        }
+    }
+
+    private static void flipRow(Object row) throws ReflectiveOperationException {
+        Class<?> option = Class.forName("me.jellysquid.mods.sodium.client.gui.options.Option");
+        Object on = option.getMethod("getValue").invoke(row);
+        option.getMethod("setValue", Object.class).invoke(row, !(Boolean) on);
+        option.getMethod("applyChanges").invoke(row);
+        Object storage = option.getMethod("getStorage").invoke(row);
+        Class.forName("me.jellysquid.mods.sodium.client.gui.options.storage.OptionStorage").getMethod("save").invoke(storage);
+        log("video row " + ((net.minecraft.network.chat.Component) option.getMethod("getName").invoke(row)).getString()
+                + ": " + on + " -> " + option.getMethod("getValue").invoke(row));
+    }
+
     private static void probeEntity(Minecraft mc) {
         if (mc.level == null || mc.player == null) return;
         net.minecraft.world.entity.Entity best = null;
@@ -749,6 +891,10 @@ public final class ClientAuto {
                 else if ("!pause".equals(c[1])) Minecraft.getInstance().pauseGame(false);
                 else if ("!close".equals(c[1])) Minecraft.getInstance().setScreen(null);
                 else if ("!sleepium".equals(c[1])) Minecraft.getInstance().setScreen(new dev.lull.ui.SleepScreen(null));   // (the settings screen, for a shot)
+                else if (((String) c[1]).startsWith("!video")) videoPage((String) c[1]);
+                else if ("!craft".equals(c[1])) craftProbe(Minecraft.getInstance());
+                else if ("!cost".equals(c[1])) costProbe(Minecraft.getInstance());
+                else if ("!particles".equals(c[1])) log("particles alive: " + Minecraft.getInstance().particleEngine.countParticles());
                 else if (((String) c[1]).startsWith("!hud")) dev.lull.ui.HudLayoutScreen.test((String) c[1]);   // the HUD's layout screen driven (open, drag, wheel, keys)
                 else if (((String) c[1]).startsWith("!blockevent ")) blockEvent(Minecraft.getInstance(), (String) c[1]);
                 else command(Minecraft.getInstance(), (String) c[1]);
@@ -819,7 +965,7 @@ public final class ClientAuto {
         // pressed, else closed (Esc); ClientMeter counts the ticks a screen was open in a measured window
         if (phase != Phase.TITLE && phase != Phase.DONE) {
             String over = mc.level != null && mc.player != null && mc.screen != null
-                    && !(mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen) && !mc.screen.getClass().getName().startsWith("dev.lull.") ? mc.screen.getClass().getName() : null;   // (our own: the settings tests)
+                    && !(mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen) && !mc.screen.getClass().getName().startsWith("dev.lull.") && !mc.screen.getClass().getSimpleName().equals("EmbeddiumVideoOptionsScreen") ? mc.screen.getClass().getName() : null;   // (our own: the settings tests)
             overTicks = over != null && over.equals(overSeen) ? overTicks + 1 : 0;
             overSeen = over;
             if (overTicks >= 200) {   // answered; the same screen still there 10 s later (a next page: MCA's editor) is answered again
@@ -907,6 +1053,8 @@ public final class ClientAuto {
                         org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
                         log("mixin audit done");
                     }
+                    String classList = System.getProperty("sleep.clientAuto.load");
+                    if (classList != null) loadClasses(classList);   // one mod set's mixins, where another mod's stop the audit
                     if (HAS_SCENE) command(mc, SCENE_TP);   // go there first: the scene's chunks must be loaded before it is built
                     else if (OPEN != null && System.getProperty("sleep.clientAuto.tp") != null) command(mc, SCENE_TP);   // a saved world: the view to measure
                     enter(Phase.SETTLE);
@@ -1004,6 +1152,28 @@ public final class ClientAuto {
                         mc.options.hideGui = false;
                         mc.options.save();
                     }
+                    if (Boolean.getBoolean("sleep.clientAuto.rejoin")) {
+                        enter(Phase.REJOIN);
+                        markAt = mc.player.blockPosition().above(4);
+                        command(mc, "setblock " + markAt.getX() + " " + markAt.getY() + " " + markAt.getZ() + " minecraft:diamond_block");
+                    } else mc.stop();
+                }
+            }
+            // -Dsleep.clientAuto.rejoin=true: the world is left and opened again at once; what was built is still there
+            case REJOIN -> {
+                if (!left && since(phaseStart) > 2 && mc.level != null) {
+                    left = true;
+                    long start = System.nanoTime();
+                    mc.level.disconnect();
+                    mc.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(
+                            net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
+                    log(String.format(Locale.ROOT, "rejoin: left the world in %.2f s", since(start)));
+                    mc.createWorldOpenFlows().loadLevel(new TitleScreen(), OPEN != null ? OPEN : WORLD);
+                } else if (left && mc.level != null && mc.player != null && mc.screen == null && since(phaseStart) > 6) {
+                    boolean kept = mc.level.getBlockState(markAt).is(net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK);
+                    log(String.format(Locale.ROOT, "rejoin: back in the world after %.1f s, the block placed before leaving is %s",
+                            since(phaseStart), kept ? "there" : "LOST"));
+                    enter(Phase.DONE);
                     mc.stop();
                 }
             }

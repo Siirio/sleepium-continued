@@ -14,10 +14,16 @@ import java.util.Map;
  */
 public final class SleepOptions {
     /** the groups, in the order the screen shows them */
-    public static final String[] GROUPS = {"chunks", "entities_render", "lighting", "animation", "ticks", "threads", "network", "worldgen", "saving"};
+    public static final String[] GROUPS = {"chunks", "entities_render", "lighting", "animation", "ticks", "threads", "network", "worldgen", "saving", "loading", "compat"};
 
     /** partOf: the flags that really switch it (a plugin gates it by them); empty: its own flag */
-    public record Option(String key, String group, boolean byDefault, String description, java.util.List<String> partOf) {
+    public record Option(String key, String group, boolean byDefault, String description, java.util.List<String> partOf,
+                         boolean mayDiffer) {
+        /** the language key of its plain name (+ ".tip": the tooltip of one whose result may differ from vanilla) */
+        public String labelKey() {
+            return "sleepium.opt." + shortName();
+        }
+
         /** the flag's short name: lab.opt.ChunkMultiDrawMixin -> ChunkMultiDraw */
         public String shortName() {
             String n = key.substring(key.lastIndexOf('.') + 1);
@@ -39,8 +45,9 @@ public final class SleepOptions {
                 // option "part of" a flag named "\r": every switch locked and shown OFF (1.0.x - 1.1.1)
                 for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
                     String[] c = line.split("\t", -1);
-                    if (c.length >= 4) all.add(new Option(c[0], c[1], "true".equals(c[2]), c[3],
-                            c.length >= 5 && !c[4].isEmpty() ? java.util.List.of(c[4].split(",")) : java.util.List.of()));
+                    if (c.length >= 4) all.add(new Option(c[0], c[1], "true".equals(c[2]) && !dev.lull.optsupport.RendererRules.offByDefault(c[0]), c[3],
+                            c.length >= 5 && !c[4].isEmpty() ? java.util.List.of(c[4].split(",")) : java.util.List.of(),
+                            c.length >= 6 && "1".equals(c[5])));
                 }
             }
         } catch (IOException e) {

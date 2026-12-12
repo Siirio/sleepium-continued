@@ -1,5 +1,6 @@
 package dev.lull.opt;
 
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -31,10 +32,10 @@ public abstract class QuadGpuMixin implements VertexConsumer {
             QuadGpu.vanilla(this, pose, quad, colorMuls, red, green, blue, alpha, lights, overlay, mulColor);
     }
 
-    /** vanilla's short overload: brightness 1 and the light four times, without new arrays */
-    @Override
-    public void putBulkData(PoseStack.Pose pose, BakedQuad quad, float red, float green, float blue, int light, int overlay) {
-        putBulkData(pose, quad, sleep$ones(), red, green, blue, 1.0F, sleep$lights(light), overlay, false);
+    /** The two short overloads are Embium's fast writers: they offer their quads here first (QuadSink). */
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void sleep$offer(int capacity, CallbackInfo ci) {
+        dev.lull.optsupport.RendererBridge.offerQuads();
     }
 
     /** Forge's IForgeVertexConsumer default (alpha, readExistingColor): the same */

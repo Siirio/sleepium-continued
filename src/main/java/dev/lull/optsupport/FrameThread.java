@@ -286,11 +286,43 @@ public final class FrameThread {
         Boolean a = selfAllowed;
         if (a == null) {
             boolean touched = MixinTouch.touched("net/minecraft/client/Minecraft", "runTick");
-            a = !touched;
+            java.util.List<String> left = new java.util.ArrayList<>();
+            if (touched) {
+                boolean known = Boolean.parseBoolean(System.getProperty("lab.frame.selfKnownMixins", "true"));
+                for (String c : MixinTouch.culprits("net/minecraft/client/Minecraft", "runTick")) {
+                    String mixin = c.substring(c.indexOf('\t') + 1);
+                    if (!known || !paceSafe(mixin)) left.add(c.replace('\t', ' '));
+                }
+            }
+            a = left.isEmpty();
             selfAllowed = a;
-            if (touched) LOG.info("[sleep/opt] frame thread: self-clocked frames off - Minecraft.runTick is changed by {}", MixinTouch.who("net/minecraft/client/Minecraft", "runTick"));
+            if (touched && a) LOG.info("[sleep/opt] frame thread: self-clocked frames on - Minecraft.runTick is changed only by mixins known to keep the main thread's pace: {}", MixinTouch.who("net/minecraft/client/Minecraft", "runTick"));
+            else if (touched) LOG.info("[sleep/opt] frame thread: self-clocked frames off - Minecraft.runTick is changed by {}", left);
         }
         return a;
+    }
+
+    /**
+     * runTick mixins read (bytecode, bench pack 12-09) whose per-frame work is fine at the main thread's pace while the
+     * frame thread draws on its own clock: a readout, counters, per-frame budgets, time-based decay, budgeted map work.
+     */
+    private static boolean paceSafe(String mixin) {
+        return switch (mixin) {
+            // copies the GPU usage when the FPS text is made
+            case "me.jellysquid.mods.sodium.mixin.extras.fps.GpuUsageMixin" -> true;
+            // its runTick GPU fences return at once while Sleepium keeps the frames in flight
+            case "me.jellysquid.mods.sodium.mixin.core.MinecraftClientMixin" ->
+                    java.util.Arrays.asList(System.getProperty(Takeovers.PROPERTY, "").split(",")).contains("framefences");
+            // CameraShake.tick(frame time / 20): decays by the time passed, not by the frame count
+            case "dev.obscuria.aquamirae.mixin.client.MixinMinecraft" -> true;
+            // RenderTicker.advance: a frame counter for "model drawn lately" (a slower count only keeps models active longer)
+            case "com.astemir.astemirlib.re.client.mixin.MixinMinecraft" -> true;
+            // per-frame chip budgets and a sound de-duplication set
+            case "io.github.profetgit.snappyblocks.mixin.MinecraftMixin", "io.github.profetgit.snappyleafdecay.mixin.MinecraftMixin" -> true;
+            // crash check and the map's render-thread work, which budgets its time per call
+            case "xaero.map.mixin.MixinForgeMinecraftClient" -> true;
+            default -> false;
+        };
     }
 
     /** runTick's frame rate limit is not the main thread's to keep (it waits for events instead) */
@@ -803,6 +835,13 @@ public final class FrameThread {
     /** Window.updateDisplay in runTick (recording): poll, hand the recorded frame over, wait (A1b), poll */
     public static long tPoll, tFence, tHeld, tLight, tSideWait, tReplay, tCalls, tOps;
 
+    /**
+     * The hand-over runs inside the main thread's hold of the cooperative lock (FrameCoop.loopEnter: all of runTick but
+     * its waits): its poll runs mods' input handlers, the crosshair pick and the published lists query the level's
+     * entities, the light runs - with self-clocked frames a frame of its own drew meanwhile, and a mod's render handler
+     * walking the same entity map met the pick's cache fill (bench 12-09: ConcurrentModificationException in
+     * ClassInstanceMultiMap.find from Legendary Monsters' onCameraSetup on the frame thread). Let go for the idle wait.
+     */
     public static void present() {
         Slot r = rec;
         long p0 = System.nanoTime();
@@ -868,7 +907,12 @@ public final class FrameThread {
                 mainRecording = false;
                 pollWindow();
                 polled();
-                mainIdleWait();
+                boolean co = FrameCoop.releaseForWait();   // (frames draw while the main thread waits for events)
+                try {
+                    mainIdleWait();
+                } finally {
+                    FrameCoop.reacquireAfterWait(co);
+                }
                 return;
             }
             selfHands++;
@@ -946,7 +990,7 @@ public final class FrameThread {
      * Horizons: its render-thread tasks are routed to the frame thread (DhRenderTasksMixin); with the side context its
      * LOD tour lost 102 -> 87 fps, p99 39 -> 68 ms (two contexts of a share group current at once: the driver locks)
      */
-    private static final java.util.Set<String> GL_CLEAN = java.util.Set.of("minecraft", "neoforge", "sleepium", "distanthorizons");
+    private static final java.util.Set<String> GL_CLEAN = java.util.Set.of("minecraft", "neoforge", dev.lull.SleepMod.MOD_ID, "distanthorizons");
 
     private static boolean sideWanted() {
         Boolean w = sideWanted;

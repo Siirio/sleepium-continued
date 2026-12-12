@@ -109,6 +109,7 @@ public final class GameDefaults {
         try {
             defaults();
         } finally {
+            Takeovers.announce();
             SleepConfig.started();
             Cores.started();
         }
@@ -138,7 +139,7 @@ public final class GameDefaults {
                     kept++;
                     continue;
                 }
-                System.setProperty(key, value);
+                System.setProperty(key, RendererRules.offByDefault(key) ? "false" : value);
                 set++;
             }
             System.out.println("[sleep/opt] defaults (" + (prod ? "production" : "lab.opt.defaults") + "): " + set + " flags on, " + kept + " given");

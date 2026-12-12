@@ -283,7 +283,7 @@ public final class MixinTouch {
             for (var info : mods.getModFiles()) {
                 var file = info.getFile();
                 String modId = info.getMods().isEmpty() ? info.moduleName() : info.getMods().get(0).getModId();
-                for (String name : "sleepium".equals(modId) ? ourConfigs(file) : mixinConfigs(file)) {
+                for (String name : dev.lull.SleepMod.MOD_ID.equals(modId) ? ourConfigs(file) : mixinConfigs(file)) {
                     CONFIG_MOD.put(name, modId);
                     indexingConfig = name;
                     if (Boolean.getBoolean("sleep.mixinIndex.debug")) System.out.println("[sleep/opt] mixin index: " + info.moduleName() + " " + name + " -> " + file.findResource(name));
@@ -296,10 +296,11 @@ public final class MixinTouch {
                         String pkg = o.get("package").getAsString();
                         if (pkg.startsWith("dev.lull") || pkg.startsWith("dev.probe")) continue;
                         com.google.gson.JsonObject refmap = refMapFile(file, o);
+                        Set<String> off = "embeddium".equals(modId) ? disabledGroups(mods) : Set.of();
                         for (String key : new String[] {"mixins", "client", "server"}) {
                             if (!o.has(key) || !o.get(key).isJsonArray()) continue;
                             for (var e : o.getAsJsonArray(key)) {
-                                if (!e.isJsonPrimitive()) continue;   // Mixin skips a null entry (Sleep Tight's list ends in one)
+                                if (!e.isJsonPrimitive() || DisabledGroups.covers(off, e.getAsString())) continue;   // Mixin skips a null entry (Sleep Tight's list ends in one)
                                 java.nio.file.Path bytes = file.findResource((pkg + "." + e.getAsString()).replace('.', '/') + ".class");
                                 if (bytes != null && java.nio.file.Files.exists(bytes)) {
                                     indexClass(java.nio.file.Files.readAllBytes(bytes), m, refmap, modId);
@@ -314,7 +315,8 @@ public final class MixinTouch {
                             if (root != null && java.nio.file.Files.isDirectory(root))
                                 try (var walk = java.nio.file.Files.walk(root)) {
                                     for (java.nio.file.Path c : (Iterable<java.nio.file.Path>) walk::iterator)
-                                        if (c.toString().endsWith(".class")) indexClass(java.nio.file.Files.readAllBytes(c), m, refmap, modId);
+                                        if (c.toString().endsWith(".class") && !DisabledGroups.covers(off, root.relativize(c).toString().replace('\\', '.').replace('/', '.')))
+                                            indexClass(java.nio.file.Files.readAllBytes(c), m, refmap, modId);
                                 }
                         }
                     } catch (Throwable t) {   // one mod's config the index cannot read: the other mods' still counted
@@ -328,6 +330,19 @@ public final class MixinTouch {
     }
 
     /** Every mixin class of this mod's configs (sleepium*.mixins.json), read from the mod file (no code). */
+    /** the keys any installed mod sets to false under {@code sodium:options} (disabling wins over enabling) */
+    private static Set<String> disabledGroups(net.minecraftforge.fml.loading.LoadingModList mods) {
+        Set<String> off = new HashSet<>();
+        for (var mod : mods.getMods())
+            mod.getConfigElement("sodium:options").ifPresent(o -> {
+                if (o instanceof Map<?, ?> options)
+                    options.forEach((key, value) -> {
+                        if (Boolean.FALSE.equals(value)) off.add(String.valueOf(key));
+                    });
+            });
+        return off;
+    }
+
     static void ourMixins(java.util.function.BiConsumer<String, ClassNode> each) {
         try {
             var mods = net.minecraftforge.fml.loading.LoadingModList.get();

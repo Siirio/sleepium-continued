@@ -24,12 +24,13 @@ ap.add_argument('--keep-mods', action='store_true')
 ap.add_argument('--jvm', default='')
 ap.add_argument('--game', default='', help='extra game arguments, e.g. "--quickPlayMultiplayer localhost"')
 ap.add_argument('--secs', type=int, default=0, help='kill the game after this many seconds (0: wait for it)')
+ap.add_argument('--libdir', default='', help='a launcher\'s libraries folder, used as it is (a launcher profile copy: the Forge files it installed)')
 ap.add_argument('--stall', type=int, default=180, help='kill the game when its log has not grown for this many seconds (0: never)')
 a = ap.parse_args()
 
 root = os.path.abspath(a.dir)
 official = os.path.join(os.environ.get('APPDATA', ''), '.minecraft')
-libdir = os.path.join(root, 'libraries')
+libdir = os.path.abspath(a.libdir) if a.libdir else os.path.join(root, 'libraries')
 
 
 def load(v):
@@ -69,16 +70,19 @@ for lib in v['libraries']:
     if key in seen:
         continue
     seen.add(key)
-    art = lib.get('downloads', {}).get('artifact')
+    art = lib.get('downloads', {}).get('artifact') or lib.get('artifact')   # (some launchers: 'artifact' at the top, path from libraries/)
     if not art:
         continue
-    path = os.path.join(libdir, art['path'])
+    rel = art['path'][len('libraries/'):] if art['path'].startswith('libraries/') else art['path']
+    path = os.path.join(libdir, rel)
     if not os.path.exists(path):
-        alt = os.path.join(official, 'libraries', art['path'])
+        alt = os.path.join(official, 'libraries', rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if os.path.exists(alt):
             with open(alt, 'rb') as s, open(path, 'wb') as d:
                 d.write(s.read())
+        elif 'tlauncher' in art.get('url', ''):
+            raise SystemExit('missing library, not downloaded by the launcher: ' + rel)
         elif art.get('url'):
             urllib.request.urlretrieve(art['url'], path)
     cp.append(path)
@@ -112,7 +116,8 @@ def expand(args):
         if isinstance(x, dict):
             if not allowed(x.get('rules')):
                 continue
-            vals = x['value'] if isinstance(x['value'], list) else [x['value']]
+            val = x['value'] if 'value' in x else x['values']   # (some launchers' version files write 'values')
+            vals = val if isinstance(val, list) else [val]
         else:
             vals = [x]
         for s in vals:

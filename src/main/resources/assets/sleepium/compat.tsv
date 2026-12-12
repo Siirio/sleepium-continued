@@ -1,0 +1,185 @@
+# Compatibility page: switch of config/sleepium-compat.toml, mod it needs (empty: always), mod that holds it back, "d" when what happens may differ
+curios.skipSlotlessEntities	curios		
+curios.skipClientTickOnNonPlayers	curios		
+curios.skipNonPlayerRenderLayer	curios		
+curios.cacheEntitySlotLookup	curios		
+curios.fastEquippedItemMiss	curios		
+curios.fastFindFirstMiss	curios		
+curios.lastingMobPresence	curios		
+curios.reuseCurioMapView	curios		
+curios.reconcileCachedSlotModifiers	curios		d
+curios.threadSafeCaches	curios		
+curios.skipForeignCapabilityLookup	curios		d
+flywheel.parkWorkers	flywheel		
+flywheel.warmPrograms	flywheel		
+bettercombat.cacheWeaponAttributes	bettercombat		
+bettercombat.offhandOnlyTwoHandedCheck	bettercombat		
+citadel.fastModelRender	citadel		d
+citadel.skipNonLavaFluidRenderEvent	citadel		
+xaerolib.cacheConfigProfile	xaerolib		
+xaerolib.cacheEnforcementCheck	xaerolib		
+xaerolib.persistBlockColors	xaerolib		
+xaeroworldmap.lazyTileHeights	xaeroworldmap		
+xaeroworldmap.skipUploadBenchmark	xaeroworldmap		
+xaeroworldmap.markLayersOnce	xaeroworldmap		
+xaeroworldmap.markOnlyChangedChunk	xaeroworldmap		d
+xaeroworldmap.writeWithinRenderDistance	xaeroworldmap		d
+xaeroworldmap.idleMapFrameWait	xaeroworldmap		
+xaeroworldmap.orphanUploadPbo	xaeroworldmap		
+xaeroworldmap.openReflectedFields	xaeroworldmap		
+geckolib.cacheBoneLookup	geckolib		
+geckolib.primitiveEasing	geckolib		d
+geckolib.keyframeLocals	geckolib		d
+geckolib.parseMolangNumbersWithoutExceptions	geckolib		
+geckolib.shareAnimationData	geckolib		
+modernfix.orderedModelLocations	modernfix		
+emf.dropZeroAngerEntries	entity_model_features		
+emf.cacheNbtPerTick	entity_model_features		
+emf.parseTokensWithoutExceptions	entity_model_features		
+emf.compiledPatterns	entity_model_features		
+emf.indexedResourceExists	entity_model_features		
+emf.reuseCompiledAnimations	entity_model_features		
+oculus.skipNameTagsInShadowPass	oculus		d
+xaerominimap.deferRadarUpdate	xaerominimap		
+xaerominimap.skipHiddenRadar	xaerominimap		
+biomeswevegone.skipForeignChunkTerrain	biomeswevegone		
+terrablender.cacheNamespaceRule	terrablender		
+terrablender.threadLocalAreaCache	terrablender		
+terrablender.lazyNamespaceRules	terrablender	c2me	d
+terrablender.dedupeStackedLayers	terrablender		d
+cnc.skipClientEncounterScans	cnc		d
+cnc.skipForeignEntityAnimations	cnc		
+cnc.skipRedundantDimensionRefresh	cnc		
+cnc.gateCaribouDashScan	cnc		
+cnc.cacheWechugeFogScan	cnc		d
+cnc.skipClientWoodKnockScan	cnc		
+cnc.fixSobbingShaderStomp	cnc		d
+dynamictrees.leanLeafPlacement	dynamictrees		
+dynamictrees.leanLeafHydration	dynamictrees		d
+dynamictrees.cacheThickTrunkShape	dynamictrees		
+dynamictrees.boundedRapidRot	dynamictrees		d
+skarriermobs.skipForeignEntityAnimations	skarrier_mobs		
+skarriermobs.leanDaylightBurnScan	skarrier_mobs		
+skarriermobs.leanResisteelToolScan	skarrier_mobs		
+skarriermobs.leanResisteelSwordScan	skarrier_mobs		
+skarriermobs.leanResisteelSetTracking	skarrier_mobs		
+skarriermobs.leanTargetProximityScans	skarrier_mobs		d
+skarriermobs.narrowRegionScans	skarrier_mobs		
+lithostitched.fastTemplateShuffle	lithostitched		
+lithostitched.cacheBiomeModifierList	lithostitched		
+lithostitched.cacheBlockSwapMap	lithostitched		
+radium.noThrowMethodOverrideScan	radium		
+forge.armorTexturePathCache			
+punchy.cacheResourceStackMisses	punchy		
+punchy.skipEmfDebugTrace	punchy		
+punchy.memoBlacklistMatch	punchy		
+punchy.cacheBlacklistMatch	punchy		
+punchy.cacheItemIds	punchy		
+punchy.skipUnusedGeoScan	punchy		d
+punchy.memoActiveMixOptions	punchy		
+punchy.memoAnimationMerge	punchy		
+punchy.memoSpearChecks	punchy		
+alltheleaks.skipCrashReportGc	alltheleaks		
+alltheleaks.skipServerStopGc	alltheleaks		
+placebo.skipEmptyEnchantmentEvent	placebo		
+elysiumapi.memoClimateSample	elysium_api		
+elysiumapi.resolveBiomeOnce	elysium_api	terrablender	
+elysiumapi.cacheSoundTransformers	elysium_api		
+balm.memoDynamicModelKeys	balm		
+balm.cacheConfigIdentifier	balm		
+moonlight.skipEmptyMapMarkerScan	moonlight		
+witherreincarnated.fastPossessionChecks	witherreincarnated		d
+witherreincarnated.skipIdleWitherScans	witherreincarnated		
+witherreincarnated.fixAnimationLeak	witherreincarnated		
+cosmeticarmor.perPlayerRestoreQueue	cosmeticarmorreworked		d
+immersiveweathering.fastSpread	immersive_weathering		
+immersiveweathering.growthTable	immersive_weathering		
+immersiveweathering.oneChanceRoll	immersive_weathering		d
+immersiveweathering.areaScan	immersive_weathering	iwt	d
+immersiveweathering.leanFluidGenerators	immersive_weathering		d
+immersiveweathering.leafPileTint	immersive_weathering		d
+cataclysm.cacheShakeScan	cataclysm		d
+cataclysm.skipIdleAnimate	cataclysm		
+cataclysm.reuseLayerPose	cataclysm		
+cataclysm.leanPoseReset	cataclysm		
+cataclysm.cacheCicleTexture	cataclysm		
+cataclysm.cacheTentacleLight	cataclysm		
+cataclysm.pruneLightningRenders	cataclysm		
+cataclysm.scanOnlyOnDamageTicks	cataclysm		d
+cataclysm.skipClientBeamEntityScan	cataclysm		
+cataclysm.skipEmpScanWithoutEmp	cataclysm		
+cataclysm.tentacleDistanceBeforeSight	cataclysm		
+cataclysm.unsyncedMissileFuse	cataclysm		d
+cataclysm.sandstormSoundCleanup	cataclysm		
+cataclysm.cacheCapabilities	cataclysm		
+cataclysm.shareItemRenderer	cataclysm		
+cataclysm.bossMusicOnChange	cataclysm		d
+cataclysm.fastStructureCheck	cataclysm		
+cataclysm.basaltPrecheck	cataclysm		
+cataclysm.skipIdleArmPoseEvent	cataclysm		
+cataclysm.quietTentacleLoad	cataclysm		
+cataclysm.lazyMonstrousHelmScan	cataclysm		
+cataclysm.leanDeeplingSwimRefresh	cataclysm		
+cataclysm.deeplingRideCheckFirst	cataclysm		
+cataclysm.swimCheckFirst	cataclysm		
+cataclysm.leanRiftBlockBreaking	cataclysm		
+cataclysm.skipServerLegSolver	cataclysm		
+cataclysm.cacheHomeDimension	cataclysm		
+legendarymonsters.cacheShakeScan	legendary_monsters		d
+legendarymonsters.skipDeadZoomWork	legendary_monsters		
+legendarymonsters.guardCameraNullPlayer	legendary_monsters		
+legendarymonsters.fixAnnihilatorProcChance	legendary_monsters		d
+ambientsounds.memoBiomeMatch	ambientsounds		
+alexsmobs.skipCreeperAvoidGoals	alexsmobs		d
+alexsmobs.releaseLevelMaps	alexsmobs		
+alexsmobs.crowScanPrecheck	alexsmobs		
+alexscaves.memoRareBiomeQuads	alexscaves		
+alexscaves.memoClimateSample	alexscaves		
+alexscaves.cacheShakeScan	alexscaves		d
+alexscaves.biomeSampleTickCache	alexscaves		
+alexscaves.radiumEntityCollisions	alexscaves		d
+alexscaves.singleMagnetQuery	alexscaves		
+alexscaves.skipDisabledBiomeHook	alexscaves		
+alexscaves.skipUnlistedDimensionHook	alexscaves		
+alexscaves.skipDeadCaveMaps	alexscaves		d
+alexscaves.cabinLootWithDimensions	alexscaves		d
+architectury.directEventDispatch	architectury		
+vanilla.releaseClosedWorld			
+vanilla.spreadEntityTicks			d
+vanilla.spreadMoreEntityTicks			d
+vanilla.fastFancyWorldAnimations	fwa		
+distanthorizons.clearBiomeCachesOnUnload	distanthorizons		
+distanthorizons.memoBiomeBlendColors	distanthorizons		
+distanthorizons.cacheChunkBiomeLookup	distanthorizons		
+celestisynth.fastCapabilityLookup	celestisynth		
+hexerei.lazyModelSwaps	hexerei		
+companions.leanEntityTracker	companions		
+companions.deferTeslaRebuild	companions		d
+companions.fastOwnerWalk	companions		
+alltheleaks.pruneDeadReferences	alltheleaks		
+alltheleaks.lazyLeakSummary	alltheleaks		
+starcatcher.tournamentProfileFallback	starcatcher		d
+neobackports.cacheComponentDefaults	neobackports		
+etf.stacklessPropertyExceptions	entity_texture_features		d
+etf.warmTextures	entity_texture_features		
+etf.textureMemo	entity_texture_features		
+blessfulled.fixGeckolibHurtOverlay	blessfulled		d
+blessfulled.skipInvisibleHurtOverlay	blessfulled		
+blessfulled.skipIdleSwingSound	blessfulled		d
+blessfulled.batchPopupFlush	blessfulled		
+netherexp.cacheAntidoteEffect	netherexp		
+netherexp.leanSanctumCompassTick	netherexp		d
+netherexp.leanSanctumCompassTooltip	netherexp		d
+netherexp.leanCandlePlayerScan	netherexp		d
+netherexp.throttleCandleEffectRefresh	netherexp		d
+sophisticatedbackpacks.lazyShapes	sophisticatedbackpacks		
+sophisticatedbackpacks.skipEntityDataChecks	sophisticatedbackpacks		
+lionfishapi.leanFluidCollision	lionfishapi		
+lionfishapi.skipIdleFluidRenderEvent	lionfishapi		
+lionfishapi.cacheModelDescendants	lionfishapi		
+lionfishapi.fastModelRender	lionfishapi		d
+lionfishapi.reuseBoxRotations	lionfishapi		
+lionfishapi.cacheModelParts	lionfishapi		
+lionfishapi.leanModelAnimator	lionfishapi		
+lionfishapi.leanKeyframeAnimation	lionfishapi		d
+chimes.skipClientPhantomScan	chimes		

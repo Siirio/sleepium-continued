@@ -53,6 +53,7 @@ public abstract class EntityBatchMixin {
 
     @Inject(method = "getBuffer", at = @At("HEAD"), cancellable = true)
     private void sleep$getBuffer(RenderType type, CallbackInfoReturnable<VertexConsumer> cir) {
+        if (dev.lull.optsupport.ShaderPack.on()) return;   // with a pack the source is left as it is
         // 1.20.1 ends the shared batch when a FIXED buffer's type is asked for (1.21's BufferSource does not): every
         // sign's text was drawn alone, as the next sign's board (a fixed sheet) came. Fixed buffers are drawn at the end
         // anyway, so nothing is drawn between: the fixed buffer is handed out as 1.21 does, the shared batch and

@@ -22,7 +22,7 @@ public final class Calibration {
     /** this jar's version from the mod list (a constant here stayed at 1.2.1 in 1.2.2) */
     private static String version() {
         try {
-            return net.minecraftforge.fml.ModList.get().getModContainerById("sleepium")
+            return net.minecraftforge.fml.ModList.get().getModContainerById(dev.lull.SleepMod.MOD_ID)
                     .map(c -> c.getModInfo().getVersion().toString()).orElse("?");
         } catch (Throwable t) {
             return "?";

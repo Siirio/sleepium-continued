@@ -26,6 +26,8 @@ public final class SleepUi {
 
     public static void register(IEventBus gameBus) {
         Zoom.register(gameBus);
+        dev.lull.merged.fullbright.Fullbright.register();
+        if (net.minecraftforge.fml.ModList.get().isLoaded("embeddium")) EmbiumPage.register();   // our tab in the video settings
         ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
                 () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> new SleepScreen(parent)));
         gameBus.addListener(EventPriority.NORMAL, false, ScreenEvent.Init.Post.class, e -> {   // the title screen after a crash in Sleepium: what to do (once)
@@ -58,6 +60,7 @@ public final class SleepUi {
             if (e.phase == TickEvent.Phase.END) {
                 Hud.tickEnd();
                 Zoom.tick();
+                if (dev.lull.merged.fullbright.Fullbright.tick()) Hud.save();
                 dev.lull.optsupport.GpuAnim.menuTick();
                 profileTick();
             }

@@ -1217,7 +1217,7 @@ public final class ParallelRender {
 
     private static boolean eligible(Entity e, MultiBufferSource buffers) {
         if (innerOff || !DISPATCH_UNTOUCHED && !INNER) return no(0);
-        if (dev.lull.shaders.ShaderPipeline.active) return no(1);   // the shaderpack's vertex ids are render-thread state
+        if (ShaderPack.on()) return no(1);   // the shaderpack's vertex ids are render-thread state
         if (!WORKER_REFUSED.isEmpty() && WORKER_REFUSED.contains(e.getType())) return no(2);
         Minecraft mc = Minecraft.getInstance();
         EntityRenderDispatcher d = mc.getEntityRenderDispatcher();

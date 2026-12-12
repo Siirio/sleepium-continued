@@ -7,3 +7,5 @@ out/
 compile.log
 build.log
 run-client/
+libs/
+backups/

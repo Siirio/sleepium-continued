@@ -16,6 +16,8 @@ ap.add_argument('--z', type=int, default=2000)
 ap.add_argument('--chunks', type=int, default=8)
 ap.add_argument('--seed', default='20261104')
 ap.add_argument('--flags', default='')
+ap.add_argument('--locate', default='', help='center the area on the nearest such structure (an id or #tag)')
+ap.add_argument('--bare', action='store_true', help='the "on" run has only --flags, not the defaults: one feature alone')
 ap.add_argument('--offoff', action='store_true', help='both runs without the optimisations: is generation deterministic here')
 a = ap.parse_args()
 x1, z1 = a.x, a.z
@@ -23,11 +25,17 @@ x2, z2 = x1 + a.chunks * 16 - 1, z1 + a.chunks * 16 - 1
 props = {'level-type': 'minecraft\\:normal', 'generator-settings': '{}', 'level-seed': a.seed}
 out = {}
 for mode in ('off', 'on'):
-    jvm = ['-Dsleep.hashClientNbt=true'] + (['-Dlab.opt.defaults=true'] + a.flags.split() if mode == 'on' and not a.offoff else [])
+    jvm = ['-Dsleep.hashClientNbt=true'] + (([] if a.bare else ['-Dlab.opt.defaults=true']) + a.flags.split() if mode == 'on' and not a.offoff else [])
     t0 = time.time()
     with Server(jvm, props, os.path.join(RUN, 'genhash-%s.log' % mode)) as s:
         s.wait_for(r'Done \(', 600)
         s.cmd('tick freeze')   # generation only: no fluid / random ticks changing the area while it loads
+        if a.locate:
+            at = s.ask('execute positioned %d 64 %d run locate structure %s' % (a.x, a.z, a.locate), r'is at \[(-?\d+), \S+, (-?\d+)\]', 600)
+            half = a.chunks * 8
+            x1, z1 = int(at.group(1)) - half, int(at.group(2)) - half
+            x2, z2 = x1 + a.chunks * 16 - 1, z1 + a.chunks * 16 - 1
+            print('%s at %s %s' % (a.locate, at.group(1), at.group(2)), flush=True)
         s.cmd('forceload add %d %d %d %d' % (x1, z1, x2, z2))
         for x, z in ((x1, z1), (x2, z2), (x1, z2), (x2, z1)):   # all four corners loaded (full chunks)
             while s.ask('execute if loaded %d 0 %d' % (x, z), r'Test (passed|failed)', 60).group(1) != 'passed':

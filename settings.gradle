@@ -9,4 +9,4 @@ plugins {
 }
 
 // Sleepium for Minecraft 1.20.1 / Forge: the port of ../sleep (1.21.1 / NeoForge), kept in its own folder
-rootProject.name = 'sleepium-1.20.1'
+rootProject.name = 'sleepium-continued'

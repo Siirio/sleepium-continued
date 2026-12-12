@@ -1,0 +1,355 @@
+package org.embeddedt.embeddium.extras.bakedbe.model;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
+import org.embeddedt.embeddium.extras.bakedbe.BakedBlockEntities;
+import org.embeddedt.embeddium.extras.bakedbe.compat.ModCompat;
+import org.embeddedt.embeddium.extras.bakedbe.config.SettingsManager;
+import org.embeddedt.embeddium.extras.bakedbe.resources.ResourceUtil;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.ModelPart.Polygon;
+import net.minecraft.client.model.geom.ModelPart.Vertex;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.FaceBakery;
+import net.minecraft.client.renderer.block.model.ItemOverrides;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.SimpleBakedModel;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.AbstractSkullBlock;
+import net.minecraft.world.level.block.BannerBlock;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DecoratedPotBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.WallBannerBlock;
+import net.minecraft.world.level.block.WallHangingSignBlock;
+import net.minecraft.world.level.block.WallSignBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraftforge.client.ChunkRenderTypeSet;
+import net.minecraftforge.client.model.data.ModelData;
+import org.joml.Matrix3fc;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+
+public class BlockEntityStateModel implements BakedModel {
+   private static final FaceBakery FACE_BAKERY = new FaceBakery();
+   private final SimpleBakedModel modelPart;
+   private final TextureAtlasSprite particleMaterial;
+   private final boolean useAo;
+
+   public BlockEntityStateModel(
+      ModelLayerLocation modelLayerLocation, ResourceLocation texture, boolean useAo, BlockState state, TextureAtlasSprite particleMaterial
+   ) {
+      this(modelLayerLocation, texture, new PoseStack(), useAo, state, particleMaterial);
+   }
+
+   public BlockEntityStateModel(
+      ModelLayerLocation modelLayerLocation,
+      ResourceLocation texture,
+      PoseStack poseStack,
+      boolean useAo,
+      BlockState state,
+      TextureAtlasSprite particleMaterial
+   ) {
+      if (modelLayerLocation == BakedBlockEntities.EMPTY_MODEL_LAYER_LOCATION) {
+         this.particleMaterial = null;
+         this.modelPart = null;
+         this.useAo = false;
+      } else {
+         TextureAtlasSprite sprite = ResourceUtil.getSprite(texture);
+         this.particleMaterial = particleMaterial;
+         this.useAo = useAo;
+         this.modelPart = this.generateModel(modelLayerLocation, sprite, poseStack, useAo, state);
+      }
+   }
+
+   public BlockEntityStateModel(List<BakedQuad> quads, PoseStack poseStack, boolean useAo, BlockState state, TextureAtlasSprite particleMaterial) {
+      this.particleMaterial = particleMaterial;
+      this.useAo = useAo;
+      if (poseStack != null) {
+         quads = this.rotateQuadCollection(quads, poseStack, state);
+      }
+
+      Map<Direction, List<BakedQuad>> dirs = new HashMap<>();
+      this.modelPart = new SimpleBakedModel(quads, dirs, useAo, true, false, particleMaterial, null, null);
+   }
+
+   public BlockEntityStateModel() {
+      this(null);
+   }
+
+   public BlockEntityStateModel(TextureAtlasSprite particleMaterial) {
+      this.particleMaterial = particleMaterial;
+      this.modelPart = null;
+      this.useAo = false;
+   }
+
+   private SimpleBakedModel generateModel(
+      ModelLayerLocation modelLayerLocation, TextureAtlasSprite sprite, PoseStack poseStack, boolean useAo, BlockState state
+   ) {
+      ModelPart root = ResourceUtil.bakeLayer(modelLayerLocation, state);
+      ModCompat.applyEMFRestPose(root, state);
+      Map<String, ModelPart> children = root.children;
+      List<BakedQuad> bakedQuadsList = new ArrayList<>();
+      children.forEach((key, part) -> {
+         if (this.shouldAddModelPart(key, state)) {
+            this.getBakedQuads(bakedQuadsList, part, poseStack, sprite, key, state);
+         }
+      });
+      Map<Direction, List<BakedQuad>> dirs = new HashMap<>();
+      return new SimpleBakedModel(bakedQuadsList, dirs, useAo, true, false, this.particleMaterial, null, null);
+   }
+
+   private boolean shouldAddModelPart(String key, BlockState state) {
+      if (state == null || key == null) {
+         return true;
+      } else if (state.getBlock() instanceof DecoratedPotBlock) {
+         return !key.equals("back") && !key.equals("left") && !key.equals("right");
+      } else if (state.getBlock() instanceof WallHangingSignBlock) {
+         return !key.equals("vChains");
+      } else if (state.getBlock() instanceof CeilingHangingSignBlock) {
+         boolean isAttached = (Boolean)state.getValue(BlockStateProperties.ATTACHED);
+         return !key.equals("plank") && (!key.equals("vChains") || isAttached) && (!key.equals("normalChains") || !isAttached);
+      } else if (state.getBlock() instanceof WallBannerBlock) {
+         return !key.equals("pole") && !key.equals("flag");
+      } else if (state.getBlock() instanceof BannerBlock) {
+         return !key.equals("flag");
+      } else {
+         return state.getBlock() instanceof WallSignBlock ? !key.equals("stick") : true;
+      }
+   }
+
+   private void getBakedQuads(List<BakedQuad> output, ModelPart part, PoseStack poseStack, TextureAtlasSprite sprite, String partName, BlockState state) {
+      boolean fixBfc = this.shouldFixBFC(state, partName);
+      Vector3f normal = new Vector3f();
+      part.visit(poseStack, (pose, partPath, cubeIndex, cube) -> {
+         Vector3f[] positions = new Vector3f[4];
+
+         for (Polygon polygon : cube.polygons) {
+            if (polygon.vertices.length == 4) {
+               polygon.normal.mul(pose.normal(), normal);
+               Direction dir = this.getDirection(normal);
+               int[] packedVerticesCopy = new int[32];
+               int[] packedVertices = new int[32];
+
+               for (int i = 0; i < 4; i++) {
+                  Vertex vertex = polygon.vertices[i];
+                  Vector3f pos = new Vector3f(vertex.pos);
+                  Vector3f vec = pose.pose().transformPosition(pos.mul(0.0625F));
+                  float u = sprite.getU(vertex.u * 16.0F);
+                  float v = sprite.getV(vertex.v * 16.0F);
+                  int offset = i * 8;
+                  packedVertices[offset + 0] = Float.floatToRawIntBits(vec.x());
+                  packedVertices[offset + 1] = Float.floatToRawIntBits(vec.y());
+                  packedVertices[offset + 2] = Float.floatToRawIntBits(vec.z());
+                  packedVertices[offset + 3] = -1;
+                  packedVertices[offset + 4] = Float.floatToRawIntBits(u);
+                  packedVertices[offset + 5] = Float.floatToRawIntBits(v);
+                  packedVertices[offset + 6] = 0;
+                  packedVertices[offset + 7] = 0;
+                  positions[i] = vec;
+               }
+
+               if (!this.shouldSkipQuad(polygon, positions, state, partName)) {
+                  if (isAxisAlignedRectangle(positions)) {
+                     FACE_BAKERY.recalculateWinding(packedVertices, dir);
+                  }
+
+                  BakedQuad baked = new BakedQuad(packedVertices, 0, dir, sprite, true);
+                  output.add(baked);
+                  if (fixBfc) {
+                     packedVerticesCopy = (int[])packedVertices.clone();
+                     if (isAxisAlignedRectangle(positions)) {
+                        FACE_BAKERY.recalculateWinding(packedVerticesCopy, dir.getOpposite());
+                     } else {
+                        for (int i = 0; i < 4; i++) {
+                           int srcOffset = i * 8;
+                           int destOffset = (4 - i) % 4 * 8;
+                           System.arraycopy(packedVerticesCopy, srcOffset, packedVertices, destOffset, 8);
+                        }
+                     }
+
+                     baked = new BakedQuad(packedVerticesCopy, 0, dir.getOpposite(), sprite, true);
+                     output.add(baked);
+                  }
+               }
+            }
+         }
+      });
+   }
+
+   private Direction getDirection(Vector3fc vec) {
+      return Direction.getNearest(vec.x(), vec.y(), vec.z());
+   }
+
+   private boolean shouldFixBFC(BlockState state, String key) {
+      if (key.endsWith("_nobfc")) {
+         return true;
+      } else {
+         return state != null && state.getBlock() instanceof AbstractSkullBlock ? true : key.equals("vChains") || key.equals("normalChains");
+      }
+   }
+
+   private boolean shouldSkipQuad(Polygon polygon, Vector3f[] positions, BlockState state, String partName) {
+      if (SettingsManager.MODEL_OPTIMIZATION.getValue() && state != null) {
+         if (!(state.getBlock() instanceof ChestBlock) && !(state.getBlock() instanceof EnderChestBlock)) {
+            if (state.getBlock() instanceof ShulkerBoxBlock && (partName.equals("lid") || partName.equals("base"))) {
+               float threshold = 0.03125F;
+               boolean touchesCorner = false;
+
+               for (Vector3f pos : positions) {
+                  boolean touchX = pos.x() <= threshold || pos.x() >= 1.0F - threshold;
+                  boolean touchY = pos.y() <= threshold || pos.y() >= 1.0F - threshold;
+                  boolean touchZ = pos.z() <= threshold || pos.z() >= 1.0F - threshold;
+                  if (touchX && touchY && touchZ) {
+                     touchesCorner = true;
+                     break;
+                  }
+               }
+
+               return !touchesCorner;
+            }
+         } else if (partName.equals("lid") || partName.equals("bottom")) {
+            boolean isHorizontal = positions[0].y() == positions[1].y() && positions[1].y() == positions[2].y() && positions[2].y() == positions[3].y();
+            if (isHorizontal) {
+               float yPos = positions[0].y();
+               return yPos <= 0.63125F && yPos >= 0.55625F;
+            }
+         }
+
+         return false;
+      } else {
+         return false;
+      }
+   }
+
+   private List<BakedQuad> rotateQuadCollection(List<BakedQuad> quads, PoseStack poseStack, BlockState state) {
+      Pose pose = poseStack.last();
+      Matrix4f matrix = pose.pose();
+      Matrix3fc normal = pose.normal();
+      Vector3f[] positions = new Vector3f[4];
+      BakedQuad[] out = new BakedQuad[quads.size()];
+
+      for (int i = 0; i < out.length; i++) {
+         BakedQuad q = quads.get(i);
+         int[] packedVertices = (int[])q.getVertices().clone();
+
+         for (int v = 0; v < 4; v++) {
+            Vector3f vec = new Vector3f();
+            int offset = v * 8;
+            vec.set(
+               Float.intBitsToFloat(packedVertices[offset]), Float.intBitsToFloat(packedVertices[offset + 1]), Float.intBitsToFloat(packedVertices[offset + 2])
+            );
+            matrix.transformPosition(vec);
+            packedVertices[offset] = Float.floatToRawIntBits(vec.x);
+            packedVertices[offset + 1] = Float.floatToRawIntBits(vec.y);
+            packedVertices[offset + 2] = Float.floatToRawIntBits(vec.z);
+            positions[v] = vec;
+         }
+
+         Vector3fc d = q.getDirection().step();
+         float nx = normal.m00() * d.x() + normal.m10() * d.y() + normal.m20() * d.z();
+         float ny = normal.m01() * d.x() + normal.m11() * d.y() + normal.m21() * d.z();
+         float nz = normal.m02() * d.x() + normal.m12() * d.y() + normal.m22() * d.z();
+         Direction dir = Direction.getNearest(nx, ny, nz);
+         if (isAxisAlignedRectangle(positions)) {
+            FACE_BAKERY.recalculateWinding(packedVertices, dir);
+         }
+
+         out[i] = new BakedQuad(packedVertices, q.getTintIndex(), dir, q.getSprite(), q.isShade());
+      }
+
+      return List.of(out);
+   }
+
+   public TextureAtlasSprite getParticleIcon() {
+      return this.particleMaterial;
+   }
+
+   public List<BakedQuad> getQuads(BlockState arg0, Direction arg1, RandomSource arg2) {
+      List<BakedQuad> output = new ArrayList<>();
+      if (arg1 == null && this.modelPart != null) {
+         output.addAll(this.modelPart.getQuads(arg0, arg1, arg2));
+         return output;
+      } else {
+         return output;
+      }
+   }
+
+   public ItemTransforms getTransforms() {
+      return null;
+   }
+
+   public boolean isGui3d() {
+      return true;
+   }
+
+   public boolean useAmbientOcclusion() {
+      return this.useAo;
+   }
+
+   public boolean usesBlockLight() {
+      return true;
+   }
+
+   public boolean isCustomRenderer() {
+      return true;
+   }
+
+   public ItemOverrides getOverrides() {
+      return null;
+   }
+
+   public ChunkRenderTypeSet getRenderTypes(BlockState state, RandomSource rand, ModelData data) {
+      return ChunkRenderTypeSet.of(new RenderType[]{RenderType.cutoutMipped()});
+   }
+
+   private static boolean isAxisAlignedRectangle(Vector3f[] pos) {
+      float eps = 1.0E-4F;
+      boolean sameX = Math.abs(pos[0].x() - pos[1].x()) < eps && Math.abs(pos[0].x() - pos[2].x()) < eps && Math.abs(pos[0].x() - pos[3].x()) < eps;
+      boolean sameY = Math.abs(pos[0].y() - pos[1].y()) < eps && Math.abs(pos[0].y() - pos[2].y()) < eps && Math.abs(pos[0].y() - pos[3].y()) < eps;
+      boolean sameZ = Math.abs(pos[0].z() - pos[1].z()) < eps && Math.abs(pos[0].z() - pos[2].z()) < eps && Math.abs(pos[0].z() - pos[3].z()) < eps;
+      if (!sameX && !sameY && !sameZ) {
+         return false;
+      } else {
+         for (int i = 0; i < 4; i++) {
+            Vector3f p1 = pos[i];
+            Vector3f p2 = pos[(i + 1) % 4];
+            float dx = Math.abs(p2.x() - p1.x());
+            float dy = Math.abs(p2.y() - p1.y());
+            float dz = Math.abs(p2.z() - p1.z());
+            int zeroComponents = 0;
+            if (dx < eps) {
+               zeroComponents++;
+            }
+
+            if (dy < eps) {
+               zeroComponents++;
+            }
+
+            if (dz < eps) {
+               zeroComponents++;
+            }
+
+            if (zeroComponents < 2) {
+               return false;
+            }
+         }
+
+         return true;
+      }
+   }
+}

@@ -12,13 +12,14 @@ import org.slf4j.Logger;
 /** Sleepium on Minecraft 1.20.1 / Forge: the port's entry point (the engine comes over from ../sleep step by step). */
 @Mod(SleepMod.MOD_ID)
 public final class SleepMod {
-    public static final String MOD_ID = "sleepium";
+    public static final String MOD_ID = "sleepiumcontinued";
     /** a dev run (not a built jar in a launcher): the tools' old names stay too (/sleep, /sleepclient) */
     public static final boolean DEV = !FMLEnvironment.production;
     static final Logger LOGGER = LogUtils.getLogger();
 
     public SleepMod() {
         IEventBus gameBus = MinecraftForge.EVENT_BUS;
+        dev.lull.merged.compat.Compat.init(net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus());
         // vanilla 1.20.1 race: OctahedralGroup.rotate(Direction) publishes its lazily built rotatedDirections map before
         // filling it, so a second worldgen thread rotating a jigsaw at the same time reads null (NPE in FrontAndTop: "Exception
         // generating new chunk" on a fresh world; parallel structure generation makes it likely). Filled here once, on one

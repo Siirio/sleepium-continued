@@ -54,7 +54,9 @@ public final class ParticleGpu {
     public static volatile boolean enabled = true;
     public static long lists, listsVanilla, particles, rotations;
     private static final int REC = 48;
-    private static final boolean TOUCHED = MixinTouch.touched("net/minecraft/client/particle/SingleQuadParticle", "render");
+    /** Embium's fast writer of the same quad does not count: records replace the whole of render */
+    private static final boolean TOUCHED = MixinTouch.culprits("net/minecraft/client/particle/SingleQuadParticle", "render").stream()
+            .anyMatch(c -> !(c.startsWith("embeddium	") && c.endsWith(".BillboardParticleMixin")));
 
     /** the particle's fields and protected getters (ParticleGpuAccessor, ParticleUvInvoker) */
     public interface Access {
@@ -122,8 +124,15 @@ public final class ParticleGpu {
 
     private static boolean declares(Class<?> c, String name) {
         for (Class<?> k = c; k != null && k != SingleQuadParticle.class; k = k.getSuperclass())
-            for (java.lang.reflect.Method m : k.getDeclaredMethods()) if (dev.lull.Names.official(m.getName()).equals(name)) return false;   // overridden below SingleQuadParticle
+            for (java.lang.reflect.Method m : k.getDeclaredMethods())
+                if (dev.lull.Names.official(m.getName()).equals(name) && !spriteReportOnly(m)) return false;   // overridden below SingleQuadParticle
         return true;
+    }
+
+    /** Embium's render override on TextureSheetParticle only reports the sprite, which add() does itself */
+    private static boolean spriteReportOnly(java.lang.reflect.Method m) {
+        var merged = m.getAnnotation(org.spongepowered.asm.mixin.transformer.meta.MixinMerged.class);
+        return merged != null && merged.mixin().endsWith(".SpriteBillboardParticleMixin");
     }
 
     // ------------------------------------------------------------------ the list being drawn (render thread)
@@ -167,8 +176,11 @@ public final class ParticleGpu {
     /** In place of particle.render: true if the particle became a record. */
     public static boolean add(Particle particle, Camera camera, float pt) {
         if (!listOn) return false;
+        RendererBridge.markSprite(particle);
         SingleQuadParticle p = (SingleQuadParticle) particle;
         Access a = (Access) (Object) p;
+        if (dev.lull.merged.particlecore.ParticleLimits.ON && !ShaderPack.on()
+                && dev.lull.merged.particlecore.ParticleLimits.farAway(a.sleep$px(), a.sleep$py(), a.sleep$pz(), camera)) return true;
         // SingleQuadParticle.render: the rotation (camera.rotation() itself without roll, else a copy rotated)
         Quaternionf q = Q.set(camera.rotation());
         float roll = a.sleep$roll();
@@ -394,8 +406,8 @@ public final class ParticleGpu {
     /** storage buffers and instancing (GL 4.3 or the extensions) */
     private static boolean partsReady() {
         Boolean r = ready;
-        if (r == null) ready = r = capable() && !dev.lull.shaders.ShaderPipeline.active;
-        return r && !dev.lull.shaders.ShaderPipeline.active;
+        if (r == null) ready = r = capable();
+        return r && !ShaderPack.on();
     }
 
     private static Boolean capable;

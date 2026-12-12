@@ -14,7 +14,16 @@
     "MolangJitMixin",
     "KeyframeJournalMixin",
     "GeoTextureDimsMixin",
-    "GeoCubesMixin"
+    "GeoCubesMixin",
+    "GeoThrottleMixin",
+    "GeoFastArmorMixin",
+    "GeoFastControllerMixin",
+    "GeoFastManagerAccessor",
+    "GeoFastProcessorMixin",
+    "GeoFastQuadMixin",
+    "GeoFastQueueMixin",
+    "GeoFastUtilsMixin",
+    "GeoFastWalkMixin"
   ],
   "injectors": {
     "defaultRequire": 1

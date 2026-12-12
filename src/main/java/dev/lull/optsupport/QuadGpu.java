@@ -74,7 +74,14 @@ public final class QuadGpu {
      */
     public static boolean put(BufferBuilder bb, PoseStack.Pose pose, BakedQuad quad, float[] brightness, float r, float g, float b, float a,
                               int[] lightmap, int overlay, boolean readAlpha) {
-        if (!enabled) return false;
+        boolean taken = put0(bb, pose, quad, brightness, r, g, b, a, lightmap, overlay, readAlpha);
+        if (taken) RendererBridge.markSpriteActive(quad.getSprite());   // drawn later: its animation still runs
+        return taken;
+    }
+
+    private static boolean put0(BufferBuilder bb, PoseStack.Pose pose, BakedQuad quad, float[] brightness, float r, float g, float b, float a,
+                                int[] lightmap, int overlay, boolean readAlpha) {
+        if (!enabled || ShaderPack.on()) return false;
         puts++;
         Thread t = Thread.currentThread();
         if (t != renderThread) {

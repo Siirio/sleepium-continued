@@ -1,33 +1,48 @@
-# Sleepium for Minecraft 1.20.1 / Forge
+# Sleepium Continued and Embium (unofficial)
 
-This branch is a **long-term** line: every fix, features when the port is cheap. It grew from the 1.21.1 engine at
-v1.0.3 (the branch's first commits are the port).
+Two performance mods for Minecraft 1.20.1 Forge, Java 17, published by Siirio. I made them because keeping many
+performance mods updated and not clashing was tiring. Made with heavy AI help.
 
-What is special here (more in [versions](https://github.com/ha7gawa/sleepium/blob/main/docs/versions.md#what-differs-on-1201--forge)):
+| Mod | Folder | Mod id | Based on | Needs the other one |
+|---|---|---|---|---|
+| Sleepium Continued | the root | `sleepiumcontinued` | [Sleepium](https://github.com/ha7gawa/sleepium) by ha7gawa | No. The parts that work with Embium stay off without it |
+| Embium, a chunk renderer | [`embium/`](embium) | `embeddium` | [Emberbium](https://github.com/shuttheirprayer/Emberbium) by Misanthropy | No |
 
-- Minecraft 1.20.1, Forge 47.4.9, Java 17 or newer; built with ModDevGradle Legacy.
-- In production Forge names members the SRG way (`m_12345_`): the bytecode analyses read Mojang's names
-  (`ClassBytes`), run-time lookups go through `Names`, access transformers are in SRG names. Check every change on a
-  production server and client too - dev runs cannot see this.
-- `port-pending.txt` lists the 1.21.1 files left out of this build (parts not ported, 1.21-only systems).
+Both are built on the work of those authors, with speed-ups combined from other open-source mods. All sources,
+versions and licenses: [NOTICE.md](NOTICE.md).
 
-Sleepium is a performance engine for modded Minecraft that changes nothing the game computes; the documentation for
-all versions is on the front page: [https://github.com/ha7gawa/sleepium](https://github.com/ha7gawa/sleepium) ([how it works](https://github.com/ha7gawa/sleepium/blob/main/docs/how-it-works.md),
-[testing](https://github.com/ha7gawa/sleepium/blob/main/docs/testing.md), [compatibility](https://github.com/ha7gawa/sleepium/blob/main/docs/compatibility.md),
-[versions](https://github.com/ha7gawa/sleepium/blob/main/docs/versions.md)).
+The authors of those projects do not make or support these mods. Report problems [here](../../issues), not to them.
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+
+## What to install
+
+- Do not install beside Embium: Embeddium, Rubidium or Emberbium (Embium takes their place)
+- Do not install beside Sleepium Continued: the original Sleepium
+- Do not install: OptiFine
+- For shaders use Emberlens in place of Oculus. Both have the mod id `oculus`, so only one of them fits
+- Work well beside them: ModernFix, FerriteCore, C2ME (c2meforge), Entity Culling
 
 ## Build
 
 ```
-./gradlew build          # the jar in build/libs
-./gradlew runClient      # a dev client with the test scenes
-./gradlew runServer      # a dev server; reads commands from standard input
-python tools/exactness.py hoppers    # a scene with the optimisations off and on: EXACT when the world is the same
-python tools/suite.py                # every scene, three servers at once
+cd embium
+./gradlew build
+cd ..
+./gradlew build
 ```
 
-The test scenes live in their own source set (`src/scenes`): dev runs load them, the jar does not ship them.
+The jars are in `embium/build/libs` and `build/libs`. Some mods are compiled against and never shipped, so their jars
+are not in this repository:
+
+- `embium/libs/`: Entity Model Features, Entity Texture Features, Entity Culling, Blueprint, Vanilla Backport, Fancy
+  World Animations and Emberlens
+- `libs/compat/`: MixinSquared 0.3.6-beta.1 and the mods that `src/main/java/dev/lull/merged/compat/mixin` hooks into
+  (one folder there per mod)
 
 ## License
 
-LGPL-3.0-only ([LICENSE](LICENSE), [COPYING](COPYING)).
+Each mod keeps the license of the work it is based on: Sleepium Continued is LGPL-3.0-only ([LICENSE](LICENSE),
+[COPYING](COPYING)), Embium is LGPL-3.0 ([embium/COPYING](embium/COPYING),
+[embium/COPYING.LESSER](embium/COPYING.LESSER)). Code taken from other projects keeps its own notices, listed in
+[NOTICE.md](NOTICE.md).

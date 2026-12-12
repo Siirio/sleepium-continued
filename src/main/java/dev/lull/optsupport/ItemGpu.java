@@ -134,7 +134,7 @@ public final class ItemGpu {
      */
     public static boolean capture(BakedModel model, ItemStack stack, int light, int overlay, PoseStack poseStack, VertexConsumer vc,
                                   RenderType type, ItemDisplayContext ctx, MultiBufferSource buffers) {
-        if (!enabled || !CONTEXTS.contains(ctx) || stack.isEmpty()) return false;
+        if (!enabled || !CONTEXTS.contains(ctx) || stack.isEmpty() || ForeignItemHooks.owns(stack, ctx)) return false;
         if (type.format() != DefaultVertexFormat.NEW_ENTITY || type.mode() != VertexFormat.Mode.QUADS) return false;
         ItemColors ic = colors;
         if (ic == null) colors = ic = Minecraft.getInstance().getItemColors();
@@ -156,7 +156,7 @@ public final class ItemGpu {
             records++;
             return true;
         }
-        if (!(vc instanceof BufferBuilder bb) || !RenderSystem.isOnRenderThread() || !PartBatch.itemTarget(type, bb, buffers)) return false;
+        if (!(PartBatch.unwrap(vc) instanceof BufferBuilder bb) || !RenderSystem.isOnRenderThread() || !PartBatch.itemTarget(type, bb, buffers)) return false;
         Scratch s = SCRATCH.get();
         List<?>[] lists = listsOf(model, s);
         Geo[] gs = GEOS.get(model);
@@ -168,6 +168,8 @@ public final class ItemGpu {
         }
         if (g.quads == 0 || !g.orderFree && !EntityBatch.commutes(type)) return false;
         PartBatch.queueItem(type, bb, g.first, g.quads, poseStack.last(), light, overlay);
+        for (List<?> list : lists)   // Embium animates the sprites it saw drawn
+            for (Object q : list) RendererBridge.markSpriteActive(((net.minecraft.client.renderer.block.model.BakedQuad) q).getSprite());
         records++;
         return true;
     }

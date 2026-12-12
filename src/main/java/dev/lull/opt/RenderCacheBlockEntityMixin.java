@@ -32,6 +32,10 @@ public abstract class RenderCacheBlockEntityMixin {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void draw(BlockEntityRenderer r, BlockEntity be, float pt, PoseStack pose, MultiBufferSource buffers, int light, int overlay, Operation<Void> original) {
+        if (dev.lull.optsupport.ShaderPack.on()) {   // a shader pack: drawn live
+            original.call(r, be, pt, pose, buffers, light, overlay);
+            return;
+        }
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
             RenderCache.render(be, r.getClass(), (p, b, t) -> original.call(r, be, t, p, b, light, overlay), pt, pose, buffers, light, overlay, 0f,
                     RenderCache.beKey(be, false), null);

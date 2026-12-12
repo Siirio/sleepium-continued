@@ -18,9 +18,11 @@ base {
 // the jar names the Minecraft version and the loader it is for: sleepium-1.1.0+mc1.20.1-forge.jar
 tasks.named('jar', Jar).configure {
     archiveVersion = "${mod_version}+mc${minecraft_version}-forge"
+    // the license texts and notices travel inside the jar (the MIT, ISC and LGPL-2.1 ones are in META-INF/licenses)
+    from('LICENSE', 'COPYING', 'NOTICE.md')
     // Forge reads the mixin configs from the manifest (1.21.1: [[mixins]] in neoforge.mods.toml); veil comes back with its
     // port (port-pending.txt)
-    manifest.attributes('MixinConfigs': "${mod_id}.mixins.json,${mod_id}-opt.mixins.json,sleepium-foreign-test.mixins.json,sleepium-encrypt-test.mixins.json,sleepium-latency-test.mixins.json,sleepium-offthread-test.mixins.json,sleepium-poseleak-test.mixins.json,sleepium-stimulate-test.mixins.json,sleepium-modlike-test.mixins.json,sleepium-ticksplit-test.mixins.json,sleepium-geo.mixins.json,sleepium-shaders.mixins.json,sleepium-catnip.mixins.json,sleepium-flywheel.mixins.json,sleepium-emf.mixins.json,sleepium-flow.mixins.json")
+    manifest.attributes('MixinConfigs': "sleepium.mixins.json,sleepium-opt.mixins.json,sleepium-foreign-test.mixins.json,sleepium-encrypt-test.mixins.json,sleepium-latency-test.mixins.json,sleepium-offthread-test.mixins.json,sleepium-poseleak-test.mixins.json,sleepium-stimulate-test.mixins.json,sleepium-modlike-test.mixins.json,sleepium-ticksplit-test.mixins.json,sleepium-geo.mixins.json,sleepium-shaders.mixins.json,sleepium-catnip.mixins.json,sleepium-flywheel.mixins.json,sleepium-emf.mixins.json,sleepium-flow.mixins.json,sleepium-compat.mixins.json")
 }
 
 // the test scenes (data/sleep/functions: lag_*, client_*): loaded by the dev runs and the tools, not in the jar
@@ -28,6 +30,18 @@ sourceSets {
     scenes
 }
 tasks.named('classes') { dependsOn 'processScenesResources' }
+
+// checks of plain Java logic, no game and no test library: `gradlew unit`
+sourceSets {
+    unit {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+tasks.register('unit', JavaExec) {
+    classpath = sourceSets.unit.runtimeClasspath
+    mainClass = 'dev.lull.unit.Checks'
+}
 
 // the 1.21.1 engine's files not ported yet stay out of the compile (port-pending.txt, notes/54)
 sourceSets.main.java {
@@ -83,9 +97,9 @@ legacyForge {
 
 // Forge 1.20.1 runs on SRG names: the mixins' references are remapped through a refmap
 mixin {
-    add sourceSets.main, "${mod_id}.refmap.json"
-    config "${mod_id}.mixins.json"
-    config "${mod_id}-opt.mixins.json"
+    add sourceSets.main, "sleepium.refmap.json"
+    config "sleepium.mixins.json"
+    config "sleepium-opt.mixins.json"
     config "sleepium-foreign-test.mixins.json"
     config "sleepium-encrypt-test.mixins.json"
     config "sleepium-latency-test.mixins.json"
@@ -100,10 +114,17 @@ mixin {
     config "sleepium-flywheel.mixins.json"
     config "sleepium-emf.mixins.json"
     config "sleepium-flow.mixins.json"
+    config "sleepium-compat.mixins.json"
 }
 
 dependencies {
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    // Embium (embium/, its own Gradle build: run `embium/gradlew build` first) is a mod of its own and optional here:
+    // compiled against, never shipped inside this mod
+    compileOnly files("embium/build/libs/embium-${embium_version}-slim.jar")
+    // the mods dev/lull/merged/compat hooks into: their jars in libs/compat (not in the repository, not shipped)
+    compileOnly fileTree(dir: 'libs/compat', include: '*.jar')
+    annotationProcessor files('libs/compat/MixinSquared-0.3.6-beta.1.jar')
     // MixinExtras (WrapOperation, WrapMethod...): bundled, Forge 1.20.1 does not ship it
     compileOnly(annotationProcessor('io.github.llamalad7:mixinextras-common:0.4.1'))
     implementation(jarJar('io.github.llamalad7:mixinextras-forge:0.4.1'))
@@ -132,6 +153,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             mod_name               : mod_name,
             mod_license            : mod_license,
             mod_version            : mod_version,
+            embeddium_version_range: embeddium_version_range,
             mod_authors            : mod_authors,
     ]
     inputs.properties replaceProperties

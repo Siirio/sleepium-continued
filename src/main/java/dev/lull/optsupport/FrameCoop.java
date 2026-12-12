@@ -19,7 +19,7 @@ public final class FrameCoop {
 
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("sleep");
     private static final String MODE = System.getProperty("lab.frameThread.coop", "auto");
-    private static final java.util.Set<String> OWN = java.util.Set.of("minecraft", "forge", "sleepium", "mixinextras");
+    private static final java.util.Set<String> OWN = java.util.Set.of("minecraft", "forge", dev.lull.SleepMod.MOD_ID, "mixinextras");
 
     /** decided once, at the frame thread's start */
     static volatile boolean on;
@@ -33,6 +33,16 @@ public final class FrameCoop {
     private static final java.util.concurrent.ConcurrentHashMap<String, Integer> LONG = new java.util.concurrent.ConcurrentHashMap<>();
     /** the main thread (for the trace's samples) */
     static volatile Thread main;
+    /**
+     * The main thread's share: since it last took the lock it yields at a safe point only after holding it as long as
+     * the last frame held it (1-16 ms). Without it, self-clocked frames back to back took the lock at every safe point -
+     * between every queued task - and a busy main thread got under a tenth of the time (bench 12-09, camera swing: 91 %
+     * of the main thread waiting here, 1200 ticks in 101 s). -Dlab.frameThread.coopShare=false: yield at every safe point.
+     */
+    private static final boolean SHARE = Boolean.parseBoolean(System.getProperty("lab.frameThread.coopShare", "true"));
+    private static long mainSince;
+    private static volatile long frameHeldNs = 1_000_000L;
+    private static long frameIn;
 
     static void decide() {
         if (decided) return;
@@ -66,11 +76,42 @@ public final class FrameCoop {
         main = Thread.currentThread();
         L.lock();
         mainIn = true;
+        mainSince = System.nanoTime();
+    }
+
+    /** runTick's outermost call took the lock (loopEnter): the tasks' and the tick's own leave keep it */
+    private static boolean loopTook;
+    private static int loopDepth;
+
+    /**
+     * runTick's start: the main thread holds the lock for its whole pass - the tasks, the tick, the hand-over and the
+     * mods' runTick hooks between them - and lets it go only at safe points and while it waits. With self-clocked frames
+     * a frame may start whenever the lock is free; before (frames only at the main thread's hand-over or inside its tick)
+     * nothing outside the tasks and the tick ran beside a frame.
+     */
+    public static void loopEnter() {
+        if (!on) return;
+        if (loopDepth++ == 0 && !mainIn) {
+            mainEnter();
+            loopTook = true;
+        }
+    }
+
+    /** runTick's end */
+    public static void loopLeave() {
+        if (!on || loopDepth == 0) return;
+        if (--loopDepth == 0 && loopTook) {
+            loopTook = false;
+            if (mainIn) {
+                mainIn = false;
+                L.unlock();
+            }
+        }
     }
 
     /** ... and ends them */
     public static void mainLeave() {
-        if (!mainIn) return;
+        if (!mainIn || loopTook) return;
         mainIn = false;
         L.unlock();
     }
@@ -78,8 +119,10 @@ public final class FrameCoop {
     /** a safe point of the main thread's busy stretch: a frame waiting is drawn now */
     public static void safepoint() {
         if (mainIn && L.hasQueuedThreads() && L.isHeldByCurrentThread()) {
+            if (SHARE && System.nanoTime() - mainSince < Math.min(Math.max(frameHeldNs, 1_000_000L), 16_000_000L)) return;
             L.unlock();
             L.lock();   // (fair: after the frame)
+            mainSince = System.nanoTime();
             yields++;
         }
     }
@@ -96,6 +139,7 @@ public final class FrameCoop {
         if (!was) return;
         L.lock();
         mainIn = true;
+        mainSince = System.nanoTime();
     }
 
     // ------------------------------------------------------------------ the frame thread
@@ -132,11 +176,14 @@ public final class FrameCoop {
             frameWaitNs += w;
             if (w > maxFrameWaitNs) maxFrameWaitNs = w;
         }
+        frameIn = System.nanoTime();
         return true;
     }
 
     public static void frameLeave(boolean took) {
-        if (took) L.unlock();
+        if (!took) return;
+        frameHeldNs = System.nanoTime() - frameIn;
+        L.unlock();
     }
 
     public static String stats() {

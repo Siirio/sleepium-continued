@@ -82,7 +82,7 @@ import org.slf4j.Logger;
  * its own: 7 ms / its time a chunk; the dev client on the host asked 24-39), {@code -Dsleep.bots.view=32} (requested view
  * distance, the server clamps it), {@code -Dsleep.bots.y=200} (flight height; a normal world's hills otherwise stop them).
  */
-@Mod.EventBusSubscriber(modid = "sleepium")
+@Mod.EventBusSubscriber(modid = dev.lull.SleepMod.MOD_ID)
 public final class BotLoad {
     public static final boolean ENABLED = !net.minecraftforge.fml.loading.FMLLoader.isProduction() || Boolean.getBoolean("sleep.bots");
     private static final boolean ENCRYPT = !"false".equals(System.getProperty("sleep.bots.encrypt"));
