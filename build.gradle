@@ -119,9 +119,9 @@ mixin {
 
 dependencies {
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-    // Embium (embium/, its own Gradle build: run `embium/gradlew build` first) is a mod of its own and optional here:
+    // Embium (https://github.com/Siirio/embium, cloned beside this folder and built first) is a mod of its own and optional here:
     // compiled against, never shipped inside this mod
-    compileOnly files("embium/build/libs/embium-${embium_version}-slim.jar")
+    compileOnly files("../embium/build/libs/embium-${embium_version}-slim.jar")
     // the mods dev/lull/merged/compat hooks into: their jars in libs/compat (not in the repository, not shipped)
     compileOnly fileTree(dir: 'libs/compat', include: '*.jar')
     annotationProcessor files('libs/compat/MixinSquared-0.3.6-beta.1.jar')

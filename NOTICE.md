@@ -1,10 +1,8 @@
 # Notice
 
-This repository holds two unofficial mods for Minecraft 1.20.1 Forge, published by Siirio. The authors of the work
-they are based on do not make or support them. Both were changed with heavy AI help.
-
-- **Sleepium Continued** (mod id `sleepiumcontinued`), a modified version of Sleepium
-- **Embium** (mod id `embeddium`, folder `embium/`), a modified version of Emberbium
+Sleepium Continued (mod id `sleepiumcontinued`) is an unofficial modified version of Sleepium for Minecraft 1.20.1
+Forge, published by Siirio. The authors of the work it is based on do not make or support it. It was changed with heavy
+AI help.
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
 
@@ -13,11 +11,9 @@ Not an official Minecraft product. Not approved by or associated with Mojang or 
 | Project | Copyright and author | Base | License | Where the license is stated |
 |---|---|---|---|---|
 | [Sleepium](https://github.com/ha7gawa/sleepium) | Copyright (C) 2026 ha7gawa | branch `1.20.1-forge`, commit `eefdb9c`, version 1.4.20 | LGPL-3.0-only | [LICENSE](LICENSE), [COPYING](COPYING) |
-| [Emberbium](https://github.com/shuttheirprayer/Emberbium) | Misanthropy (GitHub: shuttheirprayer) | commit `90eb27e` | LGPL-3.0 | `embium/COPYING`, `embium/COPYING.LESSER` |
 
-Emberbium is a fork of [Embeddium](https://github.com/FiniteReality/embeddium) by embeddedt, the Forge port of
-[Sodium](https://github.com/CaffeineMC/sodium) by JellySquid and the CaffeineMC contributors. Embium also keeps the
-credits of those projects to Asek3 and NanoLive. Each mod keeps the license of the work it is based on.
+The license is that of the work it is based on. Embium, the chunk renderer that goes with this mod, is a repository
+of its own with its own notice: https://github.com/Siirio/embium.
 
 ## Changes
 
@@ -28,7 +24,7 @@ credits of those projects to Asek3 and NanoLive. Each mod keeps the license of t
 | 2026-12-10 | Two mods in one repository: Sleepium Continued no longer carries Embium. Embium is its own jar; Sleepium declares it as optional and keeps the parts that need it off without it. Embium is the shown name of the renderer based on Emberbium |
 | 2026-12-10 | Resource loading: zip packs listed from a folder index, model files read in batches, mipmaps made in parallel, linked shaders kept on disk, loading screen and title screen without fades (on by default, not the vanilla look). Each has its own switch in the group "Resource loading" |
 | 2026-12-10 | Speed-ups of other open-source mods merged in, listed below |
-| 2026-12-12 | Embium ships without the icon and logo of Emberbium |
+| 2026-12-12 | Embium moved to its own repository |
 
 ## Code from other projects
 
@@ -37,11 +33,6 @@ Released builds were read by decompiling them.
 
 | Source | Version | License | Where the license is stated | Use and files |
 |---|---|---|---|---|
-| [Flerovium](https://github.com/MoePus/flerovium), MoePus | 1.2.19 for 1.20.1 | LGPL-3.0 | repository `LICENSE`, jar `mods.toml` | Ported into `embium/`: view-angle mask in `OcclusionCuller`, back faces of far models in `EntityRenderer`, `mixin/extras/culling` (far break particles, far sounds) |
-| [Optimized Block Entities](https://github.com/maDU59/OptimisedBlockEntities), maDU59_ | 1.2.16 for 1.20.1 | LGPL-3.0-or-later | repository `LICENSE`, jar `mods.toml` | Ported into `embium/`: `extras/bakedbe`, `mixin/extras/bakedbe` |
-| [SodiumExtras](https://github.com/txnimc/SodiumExtras), toni | 1.0.7 for 1.20.1 | LGPL, `LICENSE.md` says MIT | jar `mods.toml` says LGPL, repository `LICENSE.md` says MIT, repository `gradle.properties` says LGPL-3.0-only | Ported into `embium/`: `org/embeddedt/embeddium/extras`, `mixin/extras` |
-| [SodiumLeafCulling](https://github.com/txnimc/SodiumLeafCulling), toni | `de9ec36`, 1.0.1 | MIT | repository `LICENSE.md` and `gradle.properties` | Rewritten into `embium/`: `extras/leaves`, `BlockOcclusionCache`, `BlockRenderer`, options |
-| Reese's Sodium Options, FlashyReese | through Embeddium | MIT | `embium/src/main/resources/licenses/rso.txt` | Settings screen parts, already in Emberbium |
 | [gbf / GeckoBetterFPS](https://github.com/MoePus/GeckoBetterFPS), MoePus | released 1.0.2 build | LGPL-3.0 in that build, LGPL-2.1 in the repository | jar `mods.toml` says LGPL 3.0, repository `LICENSE` is LGPL 2.1 | Ported: `dev/lull/merged/geofast`, `geomixin/GeoFast*Mixin` |
 | Collections of Optimizations, Misanthropy. Its patches taken from Lomka by Starlev stay theirs | released 6.0.15 build | LGPL-3.0 | jar `mods.toml` | Ported: `dev/lull/merged/compat`, the speed-ups for other mods |
 | [ImmediatelyFast](https://github.com/RaphiMC/ImmediatelyFast), RaphiMC | released 1.5.5 build | LGPL-3.0-or-later | repository `LICENSE` and `mods.toml` | Ported (screen element batching only): `dev/lull/merged/hudbatch`, `opt/HudBatch*Mixin` |
@@ -56,8 +47,7 @@ Released builds were read by decompiling them.
 | [Ksyxis](https://github.com/VidTu/Ksyxis), VidTu | released 1.20.1 build | MIT | repository `LICENSE` | Rewritten: `opt/NoSpawnChunks*Mixin` |
 | [BadOptimizations](https://github.com/imthosea/BadOptimizations), Thosea | released 3.0.1 build | ISC | repository `LICENSE` | Idea only, written anew: `dev/lull/optsupport/SkyBlend`, `opt/SkyBlend*Mixin` |
 
-License texts travel inside the jars: `META-INF/licenses` in Sleepium Continued, `licenses` in Embium, beside the
-LGPL-3.0 and GPL-3.0 texts.
+License texts travel inside the jar, in `META-INF/licenses`, beside the LGPL-3.0 and GPL-3.0 texts.
 
 ## Ideas taken, no code copied
 

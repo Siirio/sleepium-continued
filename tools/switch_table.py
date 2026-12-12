@@ -183,7 +183,7 @@ def main():
         "",
         "Limits of the evidence:",
         "",
-        "- The scan compares sources: Sleepium 1.4.20 against the Embium (embium/src) and local Emberlens checkouts",
+        "- The scan compares sources: Sleepium 1.4.20 against the Embium (../embium/src) and local Emberlens checkouts",
         f"- Game log used: {os.path.basename(args.log) if args.log else 'none'}. It shows only what the mods of that "
         "session did. A row that gave way to ModernFix can change once ModernFix is merged",
         "- The saved log of 2026-12-07 is from Sleepium 1.4.16 with Embeddium 0.3.31 and C2ME, not Embium",

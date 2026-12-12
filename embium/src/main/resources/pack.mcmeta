@@ -1,7 +1,0 @@
-{
-    "pack": {
-        "description": "Embium resources",
-        "pack_format": 15,
-        "_comment": "Language files & shaders for Embium"
-    }
-}
