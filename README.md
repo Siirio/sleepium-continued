@@ -1,9 +1,9 @@
 # Sleepium Continued (unofficial)
 
-A performance mod for Minecraft 1.20.1 Forge, Java 17, client and server. Built on
-[Sleepium](https://github.com/ha7gawa/sleepium) by ha7gawa, with speed-ups combined from other open-source mods. I made
-it because keeping many performance mods updated and not clashing was tiring. Made with heavy AI help. All sources,
-versions and licenses: [NOTICE.md](NOTICE.md).
+A performance mod for Minecraft 1.20.1 Forge, Java 17, client and server. Made purely for modpack creators, to make the
+server and client of large modpacks perform better. Built on [Sleepium](https://github.com/ha7gawa/sleepium) by
+ha7gawa, with speed-ups combined from other open-source mods. I made it because keeping many performance mods updated and
+not clashing was tiring. Made with heavy AI help. All sources, versions and licenses: [NOTICE.md](NOTICE.md).
 
 The authors of those projects do not make or support it. Report problems [here](../../issues), not to them.
 
