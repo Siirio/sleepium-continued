@@ -34,7 +34,7 @@ public abstract class ParticleBehindCullMixin extends Particle {
                 + (Mth.lerp(partialTick, yo, y) - eye.y) * look.y()
                 + (Mth.lerp(partialTick, zo, z) - eye.z) * look.z();
         // a corner is at most size * sqrt(2) from the centre; the rest of the margin is for the camera's own offsets
-        if (depth < -(2.0F * Math.abs(getQuadSize(partialTick)) + 0.5F) && !ShaderPack.on()) return;
+        if (depth < -(2.0F * Math.abs(getQuadSize(partialTick)) + 0.5F) && !ShaderPack.shadowPass()) return;   // (with a shader pack too: the shadow map is drawn from the sun, where behind the camera is in view)
         original.call(buffer, camera, partialTick);
     }
 }

@@ -1,4 +1,4 @@
-# Sleepium Continued (unofficial)
+# Sleepium Continued
 
 A performance mod for Minecraft 1.20.1 Forge, Java 17, client and server. Made purely for modpack creators, to make the
 server and client of large modpacks perform better. Built on [Sleepium](https://github.com/ha7gawa/sleepium) by

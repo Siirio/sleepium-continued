@@ -179,7 +179,7 @@ public final class ParticleGpu {
         RendererBridge.markSprite(particle);
         SingleQuadParticle p = (SingleQuadParticle) particle;
         Access a = (Access) (Object) p;
-        if (dev.lull.merged.particlecore.ParticleLimits.ON && !ShaderPack.on()
+        if (dev.lull.merged.particlecore.ParticleLimits.ON && !ShaderPack.shadowPass()
                 && dev.lull.merged.particlecore.ParticleLimits.farAway(a.sleep$px(), a.sleep$py(), a.sleep$pz(), camera)) return true;
         // SingleQuadParticle.render: the rotation (camera.rotation() itself without roll, else a copy rotated)
         Quaternionf q = Q.set(camera.rotation());

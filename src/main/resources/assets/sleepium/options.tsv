@@ -1,4 +1,5 @@
 lab.opt.AmbientParticleSkipMixin	chunks	true	exp/ambient-skip (client): doAnimateTick asks the biome of every random position it samples (twice 667 per tick) only for its ambient particle.		
+lab.opt.AmbientCellSkip	ticks	true	exp/ambient-skip (client, with AmbientParticleSkipMixin): doAnimateTick also skips the biome lookup of a position whose biome can only come from chunk sections without ambient particles.		
 lab.opt.AsyncChunkSaveMixin	saving	true	exp/async-chunk-save: see AsyncChunkSave (ChunkMap.save: the tag with placeholders, then the deferred store).		
 lab.opt.AsyncChunkSaveStorageMixin	saving	true	AsyncChunkSaveMixin: reads wait for a pending save of their position; flush and close wait for all of them.	lab.opt.AsyncChunkSaveMixin	
 lab.asyncsave.listeners	saving	true			
@@ -257,6 +258,8 @@ lab.opt.ShaderBinaryCacheMixin	loading	true	Linked shaders are kept on disk and 
 lab.opt.LoadingFade	loading	true	The loading screen goes away as soon as loading is done and the title screen appears at once, without the fades. Looks different from vanilla.		1
 lab.opt.ShadowSkip	entities_render	true	With a shader pack: sign text, banner patterns, enchantment glint and maps in item frames are left out of the shadow map. Without a shader pack nothing changes.		1
 lab.opt.ParticleBehindCullMixin	entities_render	true	A particle wholly behind the camera is not turned into vertices: it cannot be on screen, so the picture is the same.		1
+lab.startup.channelids	loading	true	The network library looks up the network adapters in the background while the game starts, so the first world join does not stop for it.		
+lab.startup.modpackindex	loading	true	Files of mods' resource packs are looked up in an index of each jar's folders instead of asking the jar every time: faster resource loading and reloading, the same files. Not used beside ModernFix.		
 lab.merged.alternatecurrent	ticks	true	Redstone dust is updated as a whole network at once, with far fewer block updates: large redstone builds lag much less. The order of updates differs from vanilla, so a few contraptions that rely on it can behave differently.		1
 lab.merged.particlecore	entities_render	true	Particles farther away than the render distance are not built. How many particles there are can be limited further in config/sleepium.properties; without that it is as in vanilla.		1
 lab.merged.skyblend	chunks	true	The sky and fog colour is blended from the biomes around you only at a biome border. Elsewhere the one colour there is taken: the same picture, less work each frame.		1
@@ -266,18 +269,97 @@ lab.merged.geothrottle	animation	true	Animated mobs farther than 32 blocks chang
 lab.merged.geofast	animation	true	Animated models of GeckoLib mobs and armour: only the bones in use are updated and walked, and their faces are written in one step. The picture is meant to be the same.		1
 lab.merged.structurelayout	worldgen	true	Villages and other structures built from pieces are laid out much faster. The same seed gives the same structures as vanilla.		1
 lab.merged.fastfurnace	ticks	true	A furnace whose input cannot be smelted no longer searches every recipe again and again. Same results, unless a furnace recipe from a mod looks at more than the input item.		1
+lab.merged.orderedrecipes	ticks	true	Search the current recipes in their original order without creating a stream per lookup.		1
 lab.merged.fastworkbench	ticks	true	Crafting grids try the recipe they made last before searching all of them, and the recipe book fills the grid with one search: shift-crafting is much faster with many mods. If two recipes fit the same grid, the one used before stays.		1
 lab.merged.fastquit	ticks	true	Leaving a world returns to the menu while it is still being saved. Opening a world and closing the game wait for the save to end.		1
 lab.merged.nospawnchunks	ticks	true	No chunks are held loaded around the world spawn, so worlds open much faster. Farms and machines at spawn only run while a player is near them.		1
 lab.merged.fullbright	lighting	true	Full brightness: the whole world is lit and the game skips most of its own light work. Off until the G key turns it on. Looks very different from vanilla.		1
 lab.merged.hudbatch	chunks	true	The screen elements (hotbar, hearts, chat, boss bars, player list) are drawn in a few large batches instead of one piece at a time. The picture is meant to be the same; another mod's element drawn in between could layer differently.		1
 lab.merged.compat	compat	true	Speed-ups for other mods of the pack, as a whole. Off: none of the rows below does anything.		
+lab.merged.ferritecore.neighbors	loading	true	A block keeps one list of its states instead of a table in every state (FerriteCore's idea): much less memory with many mods. Same behavior. Not applied while FerriteCore is installed.		1
+lab.merged.ferritecore.propertymaps	loading	true	Block states with the same property values share one copy of them: less memory. Same behavior. Not applied while FerriteCore is installed.		1
+lab.merged.ferritecore.facesturdy	loading	true	Block states whose faces can carry the same things share one record of it: less memory. Same behavior. Not applied while FerriteCore is installed.		1
+lab.merged.ferritecore.predicates	loading	true	Equal conditions of multipart block models are made once: less memory. Same picture. Not applied while FerriteCore is installed.		1
+lab.merged.ferritecore.multipart	loading	true	Block states made of the same parts share one multipart model: less memory. Same picture. Not applied while FerriteCore is installed.		1
+lab.merged.ferritecore.modelstrings	loading	true	Equal variant texts in model names are kept once: less memory. Same behavior. Not applied while FerriteCore is installed.		1
+lab.merged.ferritecore.modellists	loading	true	The face lists of finished block models are cut to their size: less memory. Same picture. Not applied while FerriteCore is installed.		1
+lab.merged.ferritecore.shapes	loading	true	Block states with equal collision or face shapes share one copy: much less memory with many mods. Same behavior. Not applied while FerriteCore is installed.		1
+lab.merged.ferritecore.quads	loading	true	Equal faces of block and item models keep their corner data once: less memory. Same picture. Not applied while FerriteCore is installed.		1
 lab.opt.AutosaveOutsideLockMixin	saving	true	With another mod's improved autosave: the chunk saved while the game is idle is saved after its list is released, so loading never waits for it.		
 lab.opt.PartLoopSkipMixin	ticks	true	Entity searches by a class no multipart piece can be (for example 'all players near here') skip Forge's loop over every dragon or boss piece. The same entities are found.		
 lab.opt.WakesTexturePoolMixin	entities_render	true	Wakes (boat and swimming wakes): a wake's texture reuses one of a closed wake instead of asking the graphics driver for a new one each time. The same picture.		
 lab.opt.WhitecapColumnMemoMixin	entities_render	true	Whitecap (waves): a column with no light data yet or no chunk is looked up once per frame instead of on every ask. The same waves.		
 lab.opt.ReLibPairedFastMixin	entities_render	true	Astemir Re-Lib models with bloom: each model is written in bulk into the buffers of its bloom pair instead of vertex by vertex through the pair. The same bytes. Stands aside when a shader mod changes vertex writing.		
 lab.opt.IrisDimensionShareMixin	chunks	true	With shaders: joining a world in the same dimension keeps the shader pipeline built at the title screen. A real dimension change still rebuilds it.		
+lab.opt.IrisGlslMemoMixin	ticks	true	Emberlens preprocesses every program of a shader pack with JCPP at each pack load: the same text in, the same text out, and the stutter log shows single frames of 13.5 s inside it.		
+lab.opt.IrisProgramBinaryMixin	ticks	true	Emberlens compiles and links each program of a shader pack when its pipeline is built (a shader link took up to 16 s of one frame in the stutter log).		
+lab.opt.IrisPbrIndexMixin	ticks	true	Emberlens looks for the normal and specular picture of every sprite of every atlas, one pack walk each.		
+lab.opt.IrisShadowTerrainCacheMixin	ticks	true	The shadow pass in two layers (ShadowTerrainCache): the terrain layers come from a kept image while nothing they depend on changed, the entities, block entities and translucent terrain are drawn every frame as before, from the terrain visibility of that frame.		
+lab.opt.TexturePrebuildImageMixin	chunks	true	A texture's picture decoded by a worker at the reload (TexturePrebuild) is taken instead of decoding on the render thread.		
+lab.merged.leaks.hitresult	ticks	true			
+lab.merged.leaks.emptystack	ticks	true			
+lab.merged.leaks.framestacks	ticks	true			
+lab.merged.leaks.dragonmodel	ticks	true			
+lab.merged.leaks.ticklist	ticks	true			
+lab.merged.leaks.lastdamage	ticks	true			
+lab.merged.leaks.advancements	ticks	true			
+lab.merged.leaks.fakeconnection	ticks	true			
+lab.merged.leaks.geckolib	ticks	true			
+lab.merged.leaks.corpse	ticks	true			
+lab.merged.leaks.ae2	ticks	true			
+lab.merged.leaks.ae2wtlib	ticks	true			
+lab.merged.leaks.create	ticks	true			
+lab.merged.leaks.createaddition	ticks	true			
+lab.merged.leaks.journeymap	ticks	true			
+lab.merged.leaks.findme	ticks	true			
+lab.merged.leaks.iceberg	ticks	true			
+lab.merged.leaks.ironsspellbooks	ticks	true			
+lab.merged.leaks.easyvillagers	ticks	true			
+lab.merged.leaks.mousetweaks	ticks	true			
+lab.merged.leaks.sereneseasons	ticks	true			
+lab.merged.leaks.powah	ticks	true			
+lab.merged.leaks.alexsmobs	ticks	true			
+lab.merged.leaks.badpackets	ticks	true			
+lab.merged.leaks.etf	ticks	true			
+lab.merged.leaks.ownentitysleep	ticks	true			
+lab.merged.leaks.ownblocksleep	ticks	true			
+lab.merged.leaks.ownwalks	ticks	true			
+lab.merged.leaks.ownspread	ticks	true			
+lab.merged.leaks.ownposes	ticks	true			
+lab.merged.leaks.ownserver	ticks	true			
+lab.merged.leaks.clonecaps	ticks	true			
+lab.merged.leaks.botania	ticks	true			
+lab.merged.leaks.citadel	ticks	true			
+lab.merged.leaks.difficultylock	ticks	true			
+lab.merged.leaks.emi	ticks	true			
+lab.merged.leaks.ftblibrary	ticks	true			
+lab.merged.leaks.pneumaticcraft	ticks	true			
+lab.merged.leaks.integratedtunnels	ticks	true			
+lab.merged.leaks.zeta	ticks	true			
+lab.merged.leaks.crashutilities	ticks	true			
+lab.merged.leaks.ars_nouveau	ticks	true			
+lab.merged.leaks.listenercache	ticks	true			
+lab.merged.leaks.entityalloc	ticks	true			
+lab.merged.leaks.gtceu	ticks	true			
+lab.merged.leaks.productivebees	ticks	true			
+lab.merged.leaks.blueskies	ticks	true			
+lab.merged.leaks.architectury	ticks	true			
+lab.merged.leaks.xaerominimap	ticks	true			
+lab.merged.leaks.watut	ticks	true			
+lab.merged.leaks.twilightforest	ticks	true			
+lab.merged.leaks.aether	ticks	true			
+lab.merged.leaks.spark	ticks	true			
+lab.merged.leaks.moonlight	ticks	true			
+lab.merged.leaks.cyclopscore	ticks	true			
+lab.merged.leaks.emiloot	ticks	true			
+lab.merged.leaks.betterf3	ticks	true			
+lab.merged.leaks.jei	ticks	true			
+lab.merged.leaks.jeresources	ticks	true			
+lab.merged.leaks.ldlib	ticks	true			
+lab.native.noise	worldgen	true	Terrain noise is computed in batches by Sleepium's Rust library (Windows x86-64 with AVX2). The same terrain, bit for bit. The game does not start beside a mod that changes the same noise code, such as C2ME.		1
+lab.native.blend	animation	true			1
+lab.native.zlib	saving	true			1
+lab.native.sections	chunks	true	Embium's search for the chunk sections to draw runs in Sleepium's Rust library. The same sections in the same order.		1
 lab.voxel.stream	chunks	false	GPU terrain: chunk sections meshed on the graphics card from the blocks as the server sends them, far terrain as coarser cells (level of detail beyond 6 chunks, coarser again beyond 10). Less CPU per frame and fewer triangles: on an Intel N100 a flight 88 -> 166 fps. Near terrain looks the same; far terrain is simplified. Blocks whose look mods compute from the world are drawn the vanilla way. Stands aside (vanilla terrain) when another mod replaces the chunk renderer.		
 lab.voxel.stream.lodNear	chunks	false	GPU terrain: level of detail closer (from 4 chunks, coarser from 8) - for weak graphics; the middle distance looks coarser.	lab.voxel.stream	
 lab.voxel.stream.cone	chunks	false	GPU terrain: terrain toward the screen edges and behind goes coarse sooner. A few more fps; after a fast turn detail fills in over a moment.	lab.voxel.stream	

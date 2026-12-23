@@ -86,6 +86,8 @@ public final class EntitySleep {
         Map<Class<?>, Field[]> DFIELDS = new HashMap<>();
         Map<Integer, long[]> DPREV = new HashMap<>();
         List<Integer> PICKED = new ArrayList<>();
+        /** the entities whose parts were given write watchers: some parts (a type's attributes) outlive every level */
+        final List<java.lang.ref.WeakReference<ES>> watching = new ArrayList<>();
     }
 
     static final Side SERVER = new Side(), CLIENT = new Side();
@@ -643,6 +645,14 @@ public final class EntitySleep {
         for (int i = 0; i < sw.n; i++) sw.w[i].write(id);
     }
 
+    private static void unwatch(ES s, Object[] parts) {
+        for (Object x : parts) {
+            Object w = WB.watcherOf(x);
+            if (w instanceof PartWatch pw && pw.s == s) WB.watch(x, null);
+            else if (w instanceof SharedWatch sw) for (PartWatch pw : s.watches) sw.remove(pw);
+        }
+    }
+
     /** puts the ES's watchers on its parts (s.ctx); a part already watched by another entity: no barrier for this one */
     private static void watchParts(ES s) {
         Object[] o = s.ctx;
@@ -651,6 +661,7 @@ public final class EntitySleep {
             s.vdirty = new long[(n + 63) >>> 6];
             s.mdirty = new long[(n + 63) >>> 6];
             s.watches = new PartWatch[o.length];
+            S().watching.add(new java.lang.ref.WeakReference<>(s));
             for (int k = 0; k < o.length; k++) s.watches[k] = new PartWatch(s, k);
             s.M = new long[n];
             s.MR = new Object[n];
@@ -658,12 +669,7 @@ public final class EntitySleep {
         boolean same = s.watched != null && s.watched.length == o.length;
         for (int k = 0; same && k < o.length; k++) same = s.watched[k] == o[k];
         if (same) return;
-        if (s.watched != null)
-            for (Object x : s.watched) {
-                Object w = WB.watcherOf(x);
-                if (w instanceof PartWatch pw && pw.s == s) WB.watch(x, null);
-                else if (w instanceof SharedWatch sw) for (PartWatch pw : s.watches) sw.remove(pw);
-            }
+        if (s.watched != null) unwatch(s, s.watched);
         for (int k = 0; k < o.length; k++) {
             Object w = WB.watcherOf(o[k]);
             PartWatch mine = s.watches[k];
@@ -975,6 +981,18 @@ public final class EntitySleep {
         s.fixedRun = 0;
     }
 
+    /**
+     * The entity.tick() call of ServerLevel.tickNonPassenger as other mods left it (jem_world_boss_tiers redirects it to
+     * give the tick its encounter's combat source): every tick the engine runs on the server goes through it.
+     */
+    public static volatile com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> serverTick;
+
+    private static void run(Entity e) {
+        com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> call = serverTick;
+        if (call != null && !e.level().isClientSide) call.call(e);
+        else e.tick();
+    }
+
     /** Replaces the entity.tick() call in ServerLevel.tickNonPassenger. */
     public static void tick(Entity e) {
         if (TIMING && e.level().getGameTime() >= TIMING_FROM) {
@@ -1041,7 +1059,7 @@ public final class EntitySleep {
             return;
         }
         if (!ON) {
-            e.tick();
+            run(e);
             return;
         }
         // a speculative tick (SpecTicks) is taken only for a plain next tick, decided at the walk's start; an earlier
@@ -1077,7 +1095,7 @@ public final class EntitySleep {
                 return x;
             });
             if (c == null) {   // its class is being analysed in the background: vanilla's tick meanwhile
-                e.tick();
+                run(e);
                 return;
             }
             if (c.refuse != null && c.mob == null && c.retryAt == 0 && COMPONENTS && (c.retryNull = sampleNulls(c.refuse)) != null)
@@ -1147,7 +1165,7 @@ public final class EntitySleep {
         }
         if (s.st == St.NEVER || e.tickCount < s.observeFrom || level.isClientSide && !CLIENT_ON) {
             if (TIMING && s.st != St.NEVER) S().mode = "backoff";
-            e.tick();
+            run(e);
             return;
         }
         if (PROBE && s.c.comp != null && s.k < 0 && !s.probeOk) {
@@ -1156,7 +1174,7 @@ public final class EntitySleep {
             EClass c = s.c;
             if (e.tickCount < s.probeFrom) {   // the last probes failed: plain ticks in between
                 if (TIMING) S().mode = "probe wait";
-                e.tick();
+                run(e);
                 return;
             }
             S().mode = "probe";
@@ -1172,11 +1190,11 @@ public final class EntitySleep {
             boolean same;
             if (s.barrierOn) {   // the mirror: only the slots the tick wrote are read again
                 sync(s, false);
-                e.tick();
+                run(e);
                 same = !e.isRemoved() && !sync(s, false);
             } else {
                 c.comp.both(e, S().PB, S().PRB);
-                e.tick();
+                run(e);
                 same = !e.isRemoved();
                 if (same) {
                     c.comp.both(e, S().PA, S().PRB);
@@ -1223,7 +1241,7 @@ public final class EntitySleep {
                 if (c.special(e.tickCount + t)) {   // the window would hold a tick that runs for real while asleep: later
                     if (TIMING) S().mode = "window later";
                     s.k = -1;
-                    e.tick();
+                    run(e);
                     return;
                 }
         }
@@ -1231,7 +1249,7 @@ public final class EntitySleep {
         long tr = TIMING && !cont ? System.nanoTime() : 0;
         if (c.comp != null && !cont && (s.ctx = c.comp.resolveAll(e)) == null) {   // goals replaced: not this plan's mob now
             s.k = -1;
-            e.tick();
+            run(e);
             fail(s, "contexts changed");
             return;
         }
@@ -1292,7 +1310,7 @@ public final class EntitySleep {
         }
         long ti = TIMING ? System.nanoTime() : 0;
         try {
-            e.tick();
+            run(e);
         } finally {
             S().obs = null;
             MobSleep.REC = TRACE == e.getId() ? rec : null;
@@ -2065,7 +2083,7 @@ public final class EntitySleep {
         S().obsThread = Thread.currentThread();
         S().readHash = 17;
         try {
-            e.tick();
+            run(e);
         } finally {
             S().obs = null;
         }
@@ -2238,6 +2256,51 @@ public final class EntitySleep {
         S().DEADLINES.endTick(now);
     }
 
+    // ------------------------------------------------------------------ lifetime
+
+    /**
+     * Lets go of what one side holds of a level that is gone, or of every level (gone null: the server stopped): the
+     * deadlines' owners, the subscriptions, the write watchers, the observation in progress and the scratch arrays.
+     * Called on that side's own thread, between ticks.
+     */
+    public static void release(boolean client, Level gone) {
+        Side side = client ? CLIENT : SERVER;
+        side.watching.removeIf(ref -> {
+            ES s = ref.get();
+            if (s == null) return true;
+            if (gone != null && s.e.level() != gone) return false;
+            if (s.watches != null) {
+                if (s.ctx != null) unwatch(s, s.ctx);
+                if (s.watched != null) unwatch(s, s.watched);
+            }
+            s.watched = null;
+            s.barrierOn = false;
+            return true;
+        });
+        side.SCHEDULED.values().removeIf(s -> gone == null || s.e.level() == gone);
+        for (Long2ObjectOpenHashMap<SubList> subs : List.of(side.BLOCK_SUBS, side.ENTITY_SUBS))
+            subs.values().removeIf(list -> {
+                list.drop(gone);
+                return list.n == 0;
+            });
+        if (gone == null) {
+            side.DEADLINES.clear();
+            side.lastPoll = Long.MIN_VALUE;
+        }
+        if (side.obs != null && (gone == null || side.obs.e.level() == gone)) {
+            side.obs = null;
+            side.obsThread = null;
+        }
+        for (Object[] scratch : new Object[][] {side.RB, side.RA, side.REFS, side.FPR, side.PRB}) java.util.Arrays.fill(scratch, null);
+        for (EClass c : side.CLASSES.values()) {
+            if (c.comp == null) continue;
+            for (MobSleep.Part part : c.comp.parts) {
+                java.util.Arrays.fill(part.rscratch, null);
+                java.util.Arrays.fill(part.refScratch, null);
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ reads (observation) and subscriptions
 
     static void readPos(char kind, long p) {
@@ -2376,6 +2439,24 @@ public final class EntitySleep {
             }
             for (int i = m; i < n; i++) es[i] = null;
             n = m;
+        }
+
+        /** the entries of the level gone (null: every entry) taken out, asleep or not */
+        void drop(Level gone) {
+            int m = 0;
+            for (int i = 0; i < n; i++) {
+                if (gone != null && es[i].e.level() != gone) {
+                    es[m] = es[i];
+                    ep[m] = ep[i];
+                    System.arraycopy(bx, i * 6, bx, m * 6, 6);
+                    m++;
+                }
+            }
+            java.util.Arrays.fill(es, m, n, null);
+            n = m;
+            u0 = u1 = u2 = Double.MAX_VALUE;
+            u3 = u4 = u5 = -Double.MAX_VALUE;
+            for (int i = 0; i < n; i++) widen(i * 6);
         }
 
         /** whether box i holds the point (containment, like AABB's bounds inclusive) */
@@ -2683,14 +2764,14 @@ public final class EntitySleep {
         int id = e.getId();
         if (!S().PICKED.contains(id)) {
             if (S().PICKED.size() >= 3 || e.tickCount < DIAG_FROM) {
-                e.tick();
+                run(e);
                 return;
             }
             S().PICKED.add(id);
         }
         Field[] fs = S().DFIELDS.computeIfAbsent(e.getClass(), EntitySleep::instanceFields);
         long[] before = dsnap(e, fs);
-        e.tick();
+        run(e);
         long[] after = dsnap(e, fs);
         long[] prev = S().DPREV.put(id, after);
         StringBuilder sb = new StringBuilder("[sleep/entsleep] ").append(e.getClass().getSimpleName()).append(" #").append(id).append(" t=").append(e.tickCount).append(':');

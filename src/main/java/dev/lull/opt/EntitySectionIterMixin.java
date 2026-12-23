@@ -71,7 +71,7 @@ public abstract class EntitySectionIterMixin<T extends EntityAccess> {
         SectionIndex idx = is.sleep$typedIndex(base);
         Thread th = Thread.currentThread();
         if (idx == null && is.sleep$key() != Long.MIN_VALUE && th == serverThread() && !dev.lull.optsupport.SpecTicks.running()) {
-            idx = new SectionIndex(is.sleep$key());
+            idx = new SectionIndex(is.sleep$key(), base);
             is.sleep$putTypedIndex(base, idx);
         }
         if (idx == null || idx.owner != th || dev.lull.optsupport.SpecTicks.running()) return null;

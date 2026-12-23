@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * and BlockPos when the probe and the light levels are the base implementations (NoAllocChecks); vanilla's body
  * otherwise.
  */
-@Mixin(EntityRenderer.class)
+@Mixin(value = EntityRenderer.class, priority = dev.lull.optsupport.MixinTouch.WRAPPABLE)
 public abstract class EntityLightNoAllocMixin<T extends Entity> {
     @Shadow protected abstract int getBlockLightLevel(T entity, BlockPos pos);
 

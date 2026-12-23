@@ -27,16 +27,6 @@ public final class TrackFast {
 
     private TrackFast() {}
 
-    /** the A/B switch and the counters with BotLoad's measure window */
-    public static void register() {
-        dev.lull.bots.BotLoad.AB.put("trackfast", v -> active = v);
-        dev.lull.bots.BotLoad.WINDOWS.add(new dev.lull.bots.BotLoad.Window() {
-            public void start() {}
-
-            public String end(long ticks) { return report(); }
-        });
-    }
-
     /** the class keeps Entity's getIndirectPassengers (vanilla's stream over the passengers field); dev and SRG names */
     private static final ClassValue<Boolean> VANILLA_PASSENGERS = new ClassValue<>() {
         @Override

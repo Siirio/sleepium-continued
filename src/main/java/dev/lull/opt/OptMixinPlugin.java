@@ -1,5 +1,6 @@
 package dev.lull.opt;
 
+import dev.lull.optsupport.MixinTouch;
 import java.util.List;
 import java.util.Set;
 import org.objectweb.asm.tree.ClassNode;
@@ -33,6 +34,37 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
      * - ChunkIoRegionMixin modifies RegionFile open/header syncing for ChunkIoWorkerMixin and must yield if it gave way (issue #18);
      * - BlockMeshMemoMixin relies on BlockMeshDirtyMixin's setSectionDirty/clearAll/frame hooks for invalidation and eviction.
      */
+    private static final class MeshHooks {
+        static final String MANAGER = "me/jellysquid/mods/sodium/client/render/chunk/RenderSectionManager";
+        static final boolean EMBIUM = !sleep$absent("embeddium") && supported();
+
+        private static boolean supported() {
+            try {
+                ClassNode node = dev.lull.ClassBytes.readBefore(OptMixinPlugin.class.getClassLoader(), MANAGER,
+                        org.objectweb.asm.ClassReader.SKIP_FRAMES);
+                if (node == null) return false;
+                java.util.Set<String> needed = new java.util.HashSet<>(java.util.List.of(
+                        "beginFrame(I)V", "onSectionRemoved(III)V", "destroy()V", "scheduleRebuild(IIIZ)V"));
+                for (var method : node.methods) {
+                    if (!needed.remove(method.name + method.desc)) continue;
+                    if (MixinTouch.overwritten(MANAGER, method.name)) return false;
+                    if (method.name.equals("scheduleRebuild")) {
+                        int calls = 0;
+                        for (var insn : method.instructions) {
+                            if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call
+                                    && call.owner.equals("me/jellysquid/mods/sodium/client/world/cloned/ClonedChunkSectionCache")
+                                    && call.name.equals("invalidate") && call.desc.equals("(III)V")) calls++;
+                        }
+                        if (calls != 1 || MixinTouch.redirected(MANAGER, method.name, "invalidate")) return false;
+                    }
+                }
+                return needed.isEmpty();
+            } catch (java.io.IOException | RuntimeException unavailable) {
+                return false;
+            }
+        }
+    }
+
     private static boolean sleep$needsCompanion(String mixinClassName) {
         if (mixinClassName.endsWith(".WorldgenReactorMixin")) {
             if (!dev.lull.optsupport.MixinYield.wouldYield("net.minecraft.world.level.chunk.ChunkStatus", "dev.lull.opt.ParallelWorldgenMixin")) return false;
@@ -50,6 +82,8 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".HoldEntityBufferingMixin"))
             return dev.lull.optsupport.MixinYield.isUnavailable("net.minecraft.client.renderer.MultiBufferSource$BufferSource", "dev.lull.opt.EntityBatchMixin");
         if (mixinClassName.endsWith(".BlockMeshMemoMixin")) {
+            if (MeshHooks.EMBIUM) return dev.lull.optsupport.MixinYield.isUnavailable(
+                    MeshHooks.MANAGER, "dev.lull.opt.BlockMeshEmbiumMixin");
             if (!dev.lull.optsupport.MixinYield.wouldYield("net.minecraft.client.renderer.LevelRenderer", "dev.lull.opt.BlockMeshDirtyMixin")) return false;
             System.out.println("[sleep/opt] BlockMeshMemoMixin not applied: it needs BlockMeshDirtyMixin's section-dirty marks, which gave way to another mod");
             return true;
@@ -133,6 +167,9 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
             on = Boolean.getBoolean("lab.opt.WriteBarrier");
         if (simple.equals("WriteBarrierSampleMixin"))   // its sampling window (1.21.1: NeoForge's EntityTickEvent Pre / Post)
             on = Boolean.getBoolean("lab.opt.WriteBarrier") && Integer.getInteger("lab.wb.sample", 0) > 0;
+        if (simple.startsWith("Occlusion"))   // one feature: hidden entities and block entities not drawn
+            on = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.EntityOcclusion"))
+                    && sleep$absent("entityculling") && sleep$absent("jem_adaptive_culling");
         if (simple.startsWith("OffThreadEntity"))   // one feature: entities added from another thread go where they belong
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.OffThreadEntity");
         if (simple.startsWith("VoxelStream") || simple.startsWith("VoxelLod") || simple.equals("VoxelFrustumAccessor")) on = Boolean.getBoolean("lab.voxel.stream");   // the GPU terrain (notes/61, 68)
@@ -213,9 +250,19 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.WakesTexturePoolMixin");
         if (simple.startsWith("WhitecapColumnMemo"))   // the memo and its one-frame lifetime (all-switches plan W)
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.WhitecapColumnMemoMixin");
+        if (simple.equals("TexturePrebuildReloadMixin"))   // part of the texture prebuild
+            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.TexturePrebuildImageMixin");
+        if (simple.equals("IrisShadowTargetsFreeMixin") || simple.startsWith("IrisMesh"))   // parts of the shadow terrain image
+            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.IrisShadowTerrainCacheMixin");
+        if (simple.startsWith("IrisHandDepth"))   // the copy left out and the note of who samples it
+            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.IrisHandDepthCopyMixin");
+        if (simple.equals("FoliagePrepassDrawMixin"))   // the other half of the foliage depth pre-pass
+            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.IrisFoliagePrepassMixin");
+        if (simple.equals("IrisProgramHintMixin"))   // part of the stored Emberlens programs
+            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.IrisProgramBinaryMixin");
         if (simple.equals("IrisDimensionShareCheckMixin"))   // the check mode of the shared dimension id only (all-switches plan D)
             on = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.IrisDimensionShareMixin")) && Boolean.getBoolean("lab.verify.IrisDimensionShareMixin");
-        if (simple.equals("VertexSortDirectMixin") || simple.equals("MeshDataAccessor"))   // part of the radix sort flag
+        if (simple.equals("VertexSortDirectMixin") || simple.equals("VertexSortKeysMixin") || simple.equals("MeshDataAccessor"))   // part of the radix sort flag
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.VertexSortRadixMixin");
         if (simple.equals("SectionListsMixin") || simple.equals("LevelRendererVisibleAccessor"))   // needs the multi-draw entry slots
             on = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.SectionListsMixin")) && Boolean.getBoolean("lab.opt.ChunkMultiDrawMixin");
@@ -307,8 +354,9 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.AsyncChunkSaveMixin");
         if (simple.equals("ChunkTickMemoChunkMixin") || simple.equals("ChunkTickMemoEpochMixin"))
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.ChunkTickMemoMixin");
-        if (simple.equals("BlockMeshDirtyMixin"))
-            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.BlockMeshMemoMixin");
+        if (simple.equals("BlockMeshDirtyMixin") || simple.equals("BlockMeshEmbiumMixin"))
+            on = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.BlockMeshMemoMixin"))
+                    && MeshHooks.EMBIUM == simple.equals("BlockMeshEmbiumMixin");
         if (simple.equals("PoseAccessor"))
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.PoseStackPoolMixin");
         if (simple.equals("AmbientChunksMixin"))
@@ -318,16 +366,28 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
         if (simple.startsWith("LoadingFade"))   // one feature: no fade of the loading and title screens
             on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.LoadingFade");
         if (simple.startsWith("ShadowSkip"))   // one feature: small things left out of the shader mod's shadow map
-            on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.ShadowSkip");
+            on = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.ShadowSkip")) && sleep$absent("fism");
         // merged mods: their own jar beside this one keeps the job
         if (simple.startsWith("AlternateCurrent")) on = sleep$merged("alternatecurrent", "alternate_current");
         if (simple.startsWith("HudBatch")) on = sleep$merged("hudbatch", "immediatelyfast");
+        if (simple.startsWith("IfMap")) on = sleep$merged("mapatlas", "immediatelyfast");
+        if (simple.startsWith("IfFontAtlas")) on = sleep$merged("fontatlas", "immediatelyfast");
+        if (simple.startsWith("IfText")) on = sleep$merged("textlookup", "immediatelyfast");
+        if (simple.equals("IfBufferUploadMixin"))   // the grow-only and ring uploads take the same calls
+            on = sleep$merged("bufferupload", "immediatelyfast") && !Boolean.getBoolean("lab.gpu.growOnly") && !Boolean.getBoolean("lab.gpu.uploadRing");
         if (simple.startsWith("SkyBlend")) on = sleep$merged("skyblend", "badoptimizations");
         if (simple.startsWith("ParticleCore")) on = sleep$merged("particlecore", "particle_core");
         if (simple.startsWith("Clumps")) on = sleep$merged("clumps", "clumps");
         if (simple.startsWith("BiomeSearch")) on = sleep$merged("biomesearch", "biomespy");
         if (simple.startsWith("Fullbright")) on = sleep$merged("fullbright", "optimized_fullbright");
         if (simple.startsWith("StructureLayout")) on = sleep$merged("structurelayout", "structure_layout_optimizer");
+        if (simple.equals("OrderedRecipeMixin")) {
+            String manager = "net/minecraft/world/item/crafting/RecipeManager";
+            on = sleep$merged("orderedrecipes", "fastsuite") && !MixinTouch.touched(manager, "getRecipeFor")
+                    && !MixinTouch.touched(manager, "m_44015_") && !MixinTouch.touched(manager, "m_220248_")
+                    && !MixinTouch.touched(manager, "getRecipesFor") && !MixinTouch.touched(manager, "m_44056_")
+                    && !MixinTouch.touched(manager, "byType") && !MixinTouch.touched(manager, "m_44054_");
+        }
         if (simple.startsWith("FastFurnace")) on = sleep$merged("fastfurnace", "fastfurnace");
         if (simple.startsWith("FastWorkbench")) on = sleep$merged("fastworkbench", "fastbench");
         if (simple.startsWith("FastQuit")) on = sleep$merged("fastquit", "fastquit");
@@ -363,8 +423,12 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
 
     /** lab.merged.<name>, unless the mod it was merged from is installed itself */
     private static boolean sleep$merged(String name, String modId) {
+        return Boolean.getBoolean("lab.merged." + name) && sleep$absent(modId);
+    }
+
+    private static boolean sleep$absent(String modId) {
         var mods = net.minecraftforge.fml.loading.LoadingModList.get();
-        return Boolean.getBoolean("lab.merged." + name) && (mods == null || mods.getModFileById(modId) == null);
+        return mods == null || mods.getModFileById(modId) == null;
     }
 
     private static Boolean anyOn;
@@ -442,7 +506,14 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
     @Override public String getRefMapperConfig() { return null; }
     @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
     @Override public List<String> getMixins() { return null; }
-    @Override public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
+    @Override public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (!mixinClassName.endsWith(".IrisPipelineLocalsMixin")) return;
+        for (org.objectweb.asm.tree.MethodNode method : targetClass.methods) {
+            if (!method.name.equals("beginLevelRendering") || method.localVariables == null) continue;
+            for (org.objectweb.asm.tree.LocalVariableNode local : method.localVariables)
+                if (local.name.equals("shadowsEnabled") && local.desc.equals("Z")) local.desc = "I";
+        }
+    }
     @Override public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
         if ((mixinClassName.endsWith(".EventSiteMixin") || mixinClassName.endsWith(".ClientEventSiteMixin"))
                 && !dev.lull.optsupport.LateEventSites.mark(targetClass.name))   // (at the end of the class' transformation)

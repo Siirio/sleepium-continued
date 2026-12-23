@@ -217,6 +217,7 @@ public final class RenderCache {
         final List<RenderType> order = new ArrayList<>();   // the types asked for in this recording, in order
         final java.util.Set<RenderType> used = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
         boolean unsupported;
+        boolean deferTags;
 
         @Override
         public VertexConsumer getBuffer(RenderType type) {
@@ -227,6 +228,7 @@ public final class RenderCache {
             }
             if (used.add(type)) {
                 b.reset();
+                b.deferTags = deferTags;
                 order.add(type);
                 if ((type.mode() != VertexFormat.Mode.QUADS && type.mode() != VertexFormat.Mode.TRIANGLES) || !formatSupported(type.format())) unsupported = true;
             }
@@ -249,6 +251,7 @@ public final class RenderCache {
         }
 
         void reset() {
+            deferTags = false;
             order.clear();
             used.clear();
             unsupported = false;
@@ -834,7 +837,7 @@ public final class RenderCache {
     private static final class Ctx {
         final Matrix4f m = new Matrix4f();
         final Matrix3f n = new Matrix3f();
-        final int[] tags = new int[3];
+        final int[] tags = new int[3], now = new int[3];
     }
 
     private static final ThreadLocal<Ctx> CTX = ThreadLocal.withInitial(Ctx::new);
@@ -919,6 +922,8 @@ public final class RenderCache {
                     c[0]++;
                     c[1] += n;
                 }
+            } else if (vc instanceof BufferBuilder bb && ShaderVertices.append(bb, src, n, f, t.mode(), M, rec.runAt, rec.runTag, rec.runFirst[i], rec.runCount[i], ctx.now)) {
+                if (VERIFY) verifyShaderBulk(bb, src, n, f, rec, i);
             } else {
                 if (WHY_GENERIC) whyGeneric(vc, f, t);
                 generic(vc, src, n, f, rec, i);
@@ -928,6 +933,20 @@ public final class RenderCache {
         if (tags) VertexTags.write(TAGS_SAVED, 0);
     }
 
+
+    /** -Dlab.rcache.verify=true: the bulk bytes of a segment against the per-vertex way's, written over them. */
+    private static void verifyShaderBulk(BufferBuilder bb, long src, int n, VertexFormat f, Rec rec, int seg) {
+        BufferBuilderAccessor a = (BufferBuilderAccessor) bb;
+        int bytes = n * ShaderVertices.STRIDE, at = a.sleep$nextElementByte() - bytes;
+        byte[] bulk = new byte[bytes], vertexByVertex = new byte[bytes];
+        a.sleep$buffer().get(at, bulk);
+        a.sleep$setNextElementByte(at);
+        a.sleep$setVertices(a.sleep$vertices() - n);
+        generic(bb, src, n, f, rec, seg);
+        a.sleep$buffer().get(at, vertexByVertex);
+        verified++;
+        if (!java.util.Arrays.equals(bulk, vertexByVertex)) mismatches++;
+    }
 
     private static void transform(long base, int n, VertexFormat f, boolean normalIdentity) {
         Ctx ctx = CTX.get();
@@ -1090,7 +1109,7 @@ public final class RenderCache {
                 .forEach(e -> sb.append("render cache not resident: ").append(e.getValue()[0]).append("x ").append(e.getKey()).append('\n'));
         if (WHY_GENERIC) GENERIC_WHY.forEach((k, v) -> sb.append("render cache per-vertex way: ").append(v[0]).append("x ").append(k.length() > 200 ? k.substring(0, 200) : k).append('\n'));
         sb.append(String.format(java.util.Locale.ROOT,
-                "render cache: hits %d, records %d, animated %d, empty %d, unsupported %d (escapes " + escapes + ", listener writes recorded " + listenerRecorded + ", not recordable " + listenerUnrecordable + "), vanilla %d, deferred to next frames %d, replayed vertices %d%s%s", hits, records,
+                "render cache: hits %d, records %d, animated %d, empty %d, unsupported %d (escapes " + escapes + ", listener writes recorded " + listenerRecorded + ", not recordable " + listenerUnrecordable + "), vanilla %d, deferred to next frames %d, replayed vertices %d (shader bulk " + ShaderVertices.vertices + ")%s%s", hits, records,
                 animated, empty, unsupported, vanilla, deferred, replayedVertices, VERIFY ? ", verified " + verified + ", mismatches " + mismatches : "",
                 StateHash.LEARN ? ", same after a state change " + sameAfterChange + ", fields left out " + StateHash.learned : ""));
         if (TIME && tFrames > 0) {

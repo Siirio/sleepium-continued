@@ -353,7 +353,8 @@ public final class CellProof {
     private static Node make(DensityFunction f, IdentityHashMap<DensityFunction, Node> memo, int[] count) {
         String cn = f.getClass().getName();
         if (f instanceof Corners c) return new Interp(c);
-        if (f instanceof ZeroOver z) return new Beard(z);
+        if (f instanceof ZeroOver z   // (yungsapi, moogs_structures, the_sift add their own density inside compute: nothing is zero then)
+                && !MixinTouch.touched("net/minecraft/world/level/levelgen/Beardifier", "compute")) return new Beard(z);
         String s = cn.startsWith("net.minecraft.world.level.levelgen.") ? cn.substring("net.minecraft.world.level.levelgen.".length()) : cn;
         switch (s) {
             case "NoiseChunk$CacheAllInCell":

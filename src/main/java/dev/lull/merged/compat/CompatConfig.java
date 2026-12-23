@@ -103,6 +103,7 @@ public static boolean masterEnabled = true;
    public static boolean punchyMemoActiveMixOptions = true;
    public static boolean punchyMemoAnimationMerge = true;
    public static boolean punchyMemoSpearChecks = true;
+   public static boolean punchyMemoMissingClientClass = true;
    public static boolean alltheleaksSkipCrashReportGc = true;
    public static boolean alltheleaksSkipServerStopGc = true;
    public static boolean placeboSkipEmptyEnchantmentEvent = true;
@@ -214,7 +215,19 @@ public static boolean masterEnabled = true;
    public static boolean lionfishapiLeanModelAnimator = true;
    public static boolean lionfishapiLeanKeyframeAnimation = true;
    public static boolean chimesSkipClientPhantomScan = true;
+   public static boolean renderfixCullBoundaryFaces = true;
+   public static boolean renderfixCutoutBinaryAlpha = true;
    public static int chimesPhantomScanInterval = 4;
+   public static boolean audioytSkipEmptyJukeboxSections = true;
+   public static boolean trialsSkipEmptyCrafterLookup = true;
+   public static boolean farmandcharmSkipEmptySiloLookup = true;
+   public static int libraryferretBeaconInterval = 4;
+   public static int tomsstorageTerminalRefreshInterval = 4;
+   public static int primalDreamcatcherScanInterval = 4;
+   public static boolean nostructureoverlapIndexPlaced = true;
+   public static boolean primalSkipUnchangedConchPet = true;
+   public static int legendarymonstersSomberTrapdoorMessageInterval = 4;
+   public static int blockfactorybossesSpawnerInterval = 4;
 
    private CompatConfig() {
    }
@@ -854,6 +867,13 @@ public static boolean masterEnabled = true;
             .define("memoSpearChecks", true),
          v -> punchyMemoSpearChecks = v
       );
+      gate(
+         builder.comment(
+               "Remember that Better Combat has no client class of the name Punchy looks for. With such a Better Combat version Punchy searches for that class again every client tick and fails each time; with this on the first failure is kept and thrown again. Client."
+            )
+            .define("memoMissingClientClass", true),
+         v -> punchyMemoMissingClientClass = v
+      );
       builder.pop();
       builder.comment("AllTheLeaks patches.").push("alltheleaks");
       gate(
@@ -1212,6 +1232,14 @@ public static boolean masterEnabled = true;
             )
             .define("fixAnnihilatorProcChance", true),
          v -> legendarymonstersFixAnnihilatorProcChance = v
+      );
+      gate(
+         builder.comment(
+               "How often, in ticks, a Somber Trapdoor sends its hint to the action bar of a player standing next to it. Stock sends it on every tick the player is in range, and the client keeps a message on screen for 60 ticks after the last one, so every few ticks looks the same; when the player walks away the text goes at most this many ticks minus one earlier. 1 sends it every tick like stock."
+            )
+            .defineInRange("somberTrapdoorMessageInterval", 4, 1, 10),
+         1,
+         v -> legendarymonstersSomberTrapdoorMessageInterval = v
       );
       builder.pop();
       builder.comment("AmbientSounds patches.").push("ambientsounds");
@@ -1641,6 +1669,105 @@ public static boolean masterEnabled = true;
             .defineInRange("phantomScanInterval", 4, 1, 40),
          1,
          v -> chimesPhantomScanInterval = v
+      );
+      builder.pop();
+      builder.comment("AudioYT patches.").push("audioyt");
+      gate(
+         builder.comment(
+               "Make AudioYT's jukebox watcher skip chunk sections that cannot hold a jukebox. Every 5 server ticks it reads every block in a 33 by 17 by 33 box around every player (18,513 getBlockState calls per player) to find jukeboxes, even when there is none anywhere near. With this on it reads the same blocks in the same order, but leaves out a whole 16 block run when the chunk section it lies in is all air or its palette has no jukebox in it, which is exactly the case where no block of it can be a jukebox. Every jukebox found is handled by the same code with the same arguments as before. Turn it off for stock behaviour."
+            )
+            .define("skipEmptyJukeboxSections", true),
+         v -> audioytSkipEmptyJukeboxSections = v
+      );
+      builder.pop();
+      builder.comment("Trials patches.").push("trials");
+      gate(
+         builder.comment(
+               "Stop the Trials crafter searching the recipe list while its grid is empty. Every crafter, loaded and empty, asked the recipe manager for a crafting recipe on every tick, which tests every crafting recipe of the pack. The first empty-grid lookup after each datapack load is still made; when it finds nothing, empty crafters skip the lookup from then on and clear their result slot exactly as before. If any recipe ever matched an empty grid the lookup stays on. Turn it off for stock behaviour."
+            )
+            .define("skipEmptyCrafterLookup", true),
+         v -> trialsSkipEmptyCrafterLookup = v
+      );
+      builder.pop();
+      builder.comment("Farm and Charm patches.").push("farmandcharm");
+      gate(
+         builder.comment(
+               "Make the Farm and Charm silo test whether a slot is empty before it looks up a drying recipe for it. The silo walks up to 81 slots every tick and for each one, empty or not, streams over every silo recipe, and only then throws the answer away for an empty slot. The lookup changes nothing, so leaving it out for empty slots gives the same result. Turn it off for stock behaviour."
+            )
+            .define("skipEmptySiloLookup", true),
+         v -> farmandcharmSkipEmptySiloLookup = v
+      );
+      builder.pop();
+      builder.comment("Library Ferret patches.").push("libraryferret");
+      gate(
+         builder.comment(
+               "How often, in ticks, each unbreakable beacon (iron, gold, diamond, emerald, netherite) looks for players in its 50 block box. Stock looks every tick and gives each player a 5 tick curse effect again each time. At 4 the effect is renewed before it runs out, so a player in range never loses it; a player who walks into range gets it up to 3 ticks later. Each beacon keeps its own offset. 1 scans every tick like stock."
+            )
+            .defineInRange("beaconInterval", 4, 1, 4),
+         1,
+         v -> libraryferretBeaconInterval = v
+      );
+      builder.pop();
+      builder.comment("Tom's Simple Storage patches.").push("tomsstorage");
+      gate(
+         builder.comment(
+               "How often, in ticks, an open storage terminal rebuilds its item list from the connected inventory. Stock rebuilds it over every slot on every tick while any player has the terminal open, and the menu then compares the whole list with what the client has on every tick as well. With this on the list is rebuilt at most every few ticks and straight away on the next tick after the terminal pulled or pushed items itself; changes made by hoppers or other players show up at most this many ticks minus one later, and the menu only compares the list after it was rebuilt. 1 rebuilds every tick like stock."
+            )
+            .defineInRange("terminalRefreshInterval", 4, 1, 20),
+         1,
+         v -> tomsstorageTerminalRefreshInterval = v
+      );
+      builder.pop();
+      builder.comment("Primal patches.").push("primal");
+      gate(
+         builder.comment(
+               "How often, in ticks, each Dreamcatcher searches for monsters in its 16 by 10 by 16 box and scans the 7 by 7 by 7 blocks around it for a bed. Stock does both on every tick. The attack countdown and the phantom search every 40 ticks keep running every tick. The mob near and bed near states follow the world up to this many ticks minus one later. 1 searches every tick like stock."
+            )
+            .defineInRange("dreamcatcherScanInterval", 4, 1, 20),
+         1,
+         v -> primalDreamcatcherScanInterval = v
+      );
+      gate(
+         builder.comment(
+               "Stop the Primal conch shell list marking itself changed on every tick for every tamed pet. Each tick the mod writes every pet's position back into the list even when it is the same as before and flags the list to be saved again. With this on nothing is written when the position is unchanged, so the list holds the same data and is saved with it, but the save is no longer forced by a list that did not change. Turn it off for stock behaviour."
+            )
+            .define("skipUnchangedConchPet", true),
+         v -> primalSkipUnchangedConchPet = v
+      );
+      builder.pop();
+      builder.comment("Block Factory's Bosses patches.").push("blockfactorybosses");
+      gate(
+         builder.comment(
+               "How often, in ticks, a boss spawner block looks for a boss within 16 blocks and for a player within 8. Stock does both on every tick of every loaded spawner. With this on a spawner reacts up to this many ticks minus one later, to a boss arriving (it removes itself) and to a player stepping close (it spawns the boss). Each spawner keeps its own offset. 1 checks every tick like stock."
+            )
+            .defineInRange("spawnerInterval", 4, 1, 20),
+         1,
+         v -> blockfactorybossesSpawnerInterval = v
+      );
+      builder.pop();
+      builder.comment("No Structure Overlap patches.").push("nostructureoverlap");
+      gate(
+         builder.comment(
+               "Index the structures No Structure Overlap remembers by area. Before a structure is generated the mod walks every structure ever placed since the world was opened (the list only grows) to see whether one lies within 160 blocks. With this on only the structures in the neighbouring 256 block cells are tested, with the same test, so the answer is the same. Turn it off for stock behaviour."
+            )
+            .define("indexPlacedStructures", true),
+         v -> nostructureoverlapIndexPlaced = v
+      );
+      builder.pop();
+      builder.comment("Render asset fixes, applied while the game bakes the block models of mods. Client. They take effect at the next resource reload (F3+T) or restart.").push("renderfix");
+      gate(
+         builder.comment(
+               "Give a face a cullface when it lies exactly on the block boundary plane it points out of, inside the block, and has none. Without one the game cannot skip the face next to a solid neighbour (the bottom of a table leg on the ground, the back of a shelf on a wall); it is drawn and meshed for nothing. A face on the boundary pointing out can only be seen from the neighbouring block's cell, so with an opaque full neighbour the picture is the same. Faces of translucent models, mod models only (never minecraft or forge models), and faces that stick out of the block, point inward or are not exactly on the plane are left alone. The count of models and faces changed is logged once the models are loaded. Turn it off for stock behaviour."
+            )
+            .define("cullBoundaryFaces", true),
+         v -> renderfixCullBoundaryFaces = v
+      );
+      gate(
+         builder.comment(
+               "Draw a model cutout_mipped instead of translucent when its render type says translucent but every texture one of its faces uses has only alpha 0 or 255 in every pixel and frame (checked on the PNG; interpolated animations stay as they are). Such a model never blends, so the translucent pass, its sorting and its alpha blending are paid for nothing. Mipmaps stay on because the translucent pass uses them; the only difference is that the soft edges of the small mip levels are cut at alpha 0.1 instead of blended. The count of models changed is logged once the models are loaded. Turn it off for stock behaviour."
+            )
+            .define("cutoutForBinaryAlpha", true),
+         v -> renderfixCutoutBinaryAlpha = v
       );
       builder.pop();
    }

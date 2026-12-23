@@ -216,6 +216,39 @@ public final class SleepEngine {
     static long unobserved, u0;
     static long verifiedSkips, externalWakes;
 
+    /** Called on the server thread after final saves, when no further ticks can publish sleepers. */
+    public static String stopped() {
+        String before = retainedState();
+        ALL.clear();
+        SCHEDULED.clear();
+        BY_POS.clear();
+        BY_SECTION.clear();
+        obs = null;
+        obsThread = null;
+        DEADLINES.clear();
+        return "sleep engine stopped: before [" + before + "] after [" + retainedState() + "]";
+    }
+
+    /** a level unloaded while the server runs on (dev.lull.leaks): its sleepers and what they subscribed are let go */
+    public static void release(Level gone) {
+        for (Sleeper s : ALL) if (s.be.getLevel() == gone) unsubscribe(s);
+        SCHEDULED.values().removeIf(s -> s.be.getLevel() == gone);
+        ALL.removeIf(s -> s.be.getLevel() == gone);
+        if (obs != null && obs.be.getLevel() == gone) {
+            obs = null;
+            obsThread = null;
+        }
+    }
+
+    private static String retainedState() {
+        int asleep = 0;
+        for (Sleeper s : ALL) if (s.state == State.ASLEEP) asleep++;
+        return "tracked=" + ALL.size() + " asleep=" + asleep + " scheduled=" + SCHEDULED.size()
+                + " positions=" + BY_POS.size() + " sections=" + BY_SECTION.size()
+                + " deadlines=" + DEADLINES.size() + " observing=" + (obs != null)
+                + " observation_thread=" + (obsThread != null);
+    }
+
     /** Start of a level's block-entity tick: wake every sleeper whose deadline has come (stale entries skipped). */
     public static void pollDeadlines(Level level) {
         if (level.isClientSide || DEADLINES.size() == 0) return;

@@ -730,6 +730,8 @@ public final class PartBatch {
 
     private static boolean residentOk0(RenderType t, VertexConsumer vc, net.minecraft.client.renderer.MultiBufferSource buffers) {
         if (!RESIDENT_ON || !(vc instanceof BufferBuilder bb) || t.format() != DefaultVertexFormat.NEW_ENTITY || t.mode() != VertexFormat.Mode.QUADS) return false;
+        // a builder a shader pack extended takes no 36-byte residents (the type's answer in typeOk may date from before the pack)
+        if (((dev.lull.opt.BufferBuilderAccessor) bb).sleep$format() != t.format()) return false;
         if (EntityBatch.typeOf(bb) == t) return typeOk(t) && full();
         // a fixed buffer of the source (vanilla's Sheets: item frames' frames, chests, signs) of a type whose draws commute:
         // drawn once per frame like a batch, the residents right after it
@@ -2321,6 +2323,23 @@ public final class PartBatch {
         GL20C.glEnableVertexAttribArray(15);
         GL20C.glVertexAttribPointer(15, 1, GL11C.GL_UNSIGNED_BYTE, false, STRIDE, 23);
         vaoStale = false;
+    }
+
+    /**
+     * Resources reloaded (render thread, at a frame's end): every key is a dead model part and every offset in the arena
+     * points at geometry nobody asks for again. The maps let go of the old parts and the arena is given back, so the
+     * next frames fill a new one with what is drawn now. ItemGpu and QuadGpu clear their offsets in the same step.
+     */
+    static void reload() {
+        GEOMETRY.clear();
+        BOUNDS.clear();
+        geoSnapshot = new IdentityHashMap<>();
+        ASKED_GEO.clear();
+        if (vbo != 0) GL15C.glDeleteBuffers(vbo);
+        vbo = 0;
+        capacity = 0;
+        used = 0;
+        vaoStale = true;
     }
 
     /** End of a frame's level render: nothing queued may outlive it (a type never drawn this frame). */

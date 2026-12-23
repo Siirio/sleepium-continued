@@ -1299,10 +1299,6 @@ public final class SpecTicks {
     private static ServerLevel ctLevel;
     static long ctPasses, ctTicked, ctRedone, ctModTicks, ctNs, fastEmptyChunks;
 
-    static {
-        if (FAST) dev.lull.bots.BotLoad.AB.put("chunkTicks", v -> chunkTicks = v);
-    }
-
     /** ServerParallelItemsChunkTicksMixin: the chunk's tickChunk kept for the pass (true), or done now (false) */
     public static boolean keepChunkTick(ServerLevel lvl, LevelChunk c, int speed) {
         if (!chunkTicks || running || ServerParallelItems.running() || !HookFlags.parallelOk()) return false;

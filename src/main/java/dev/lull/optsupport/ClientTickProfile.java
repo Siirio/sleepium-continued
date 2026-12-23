@@ -15,7 +15,7 @@ public final class ClientTickProfile {
     private static long ticks, totalNs;
 
     public static void add(ProfileResults r) {
-        if (!dev.lull.ClientMeter.measuring()) return;   // (the measured window only: world loading ticks inside its own sections)
+        if (!dev.lull.Probes.measuring()) return;   // (the measured window only: world loading ticks inside its own sections)
         long ns = r.getNanoDuration();
         ticks++;
         totalNs += ns;

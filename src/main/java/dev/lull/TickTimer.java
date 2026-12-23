@@ -18,7 +18,7 @@ import net.minecraftforge.eventbus.api.IEventBus;
  * </ul>
  * Pre is registered at HIGHEST and Post at LOWEST so other mods' tick handlers fall inside the window.
  */
-final class TickTimer {
+public final class TickTimer {
     static final TickTimer INSTANCE = new TickTimer();
 
     /** One hour at 20 TPS. */
@@ -141,10 +141,15 @@ final class TickTimer {
     }
 
     /** Percentiles over a copy of the ring (sorting a copy keeps the ring intact). */
-    record Stats(int n, double mean, long min, long p50, long p90, long p99, long p999, long max) {
-        static Stats of(long[] ring, int n) {
+    public record Stats(int n, double mean, long min, long p50, long p90, long p99, long p999, long max, double slowestOnePercentMean) {
+        public static boolean complete(long observed, int stored, int capacity) {
+            return observed >= 0 && stored >= 0 && stored <= capacity && observed == stored;
+        }
+
+        public static Stats of(long[] ring, int n) {
+            if (n < 0 || n > ring.length) throw new IllegalArgumentException("sample count: " + n);
             if (n == 0) {
-                return new Stats(0, 0, 0, 0, 0, 0, 0, 0);
+                return new Stats(0, 0, 0, 0, 0, 0, 0, 0, Double.NaN);
             }
             long[] s = Arrays.copyOf(ring, n);
             Arrays.sort(s);
@@ -152,7 +157,14 @@ final class TickTimer {
             for (long v : s) {
                 sum += v;
             }
-            return new Stats(n, sum / n, s[0], pct(s, 0.50), pct(s, 0.90), pct(s, 0.99), pct(s, 0.999), s[n - 1]);
+            int slowCount = (n + 99) / 100;
+            double slowSum = 0;
+            for (int i = n - slowCount; i < n; i++) slowSum += s[i];
+            return new Stats(n, sum / n, s[0], pct(s, 0.50), pct(s, 0.90), pct(s, 0.99), pct(s, 0.999), s[n - 1], slowSum / slowCount);
+        }
+
+        public double onePercentLowFps() {
+            return slowestOnePercentMean > 0 ? 1e9 / slowestOnePercentMean : Double.NaN;
         }
 
         private static long pct(long[] sorted, double p) {

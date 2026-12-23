@@ -79,6 +79,17 @@ public final class GpuAnim {
     }
     /** the atlas cycleAnimationFrames is ticking (0 outside it: the first frames at stitching go vanilla's way) */
     public static int atlas;
+    /** the atlas object cycleAnimationFrames is ticking (null outside it) */
+    public static Object atlasOwner;
+    /** which atlas each sprite's contents were stitched into: a frame is copied only into the atlas that owns the sprite
+     *  (Emberlens ticks its normal and specular atlases inside the same method, with their own sprite contents) */
+    private static final Map<SpriteContents, Object> OWNER = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** an atlas stitched or reloaded: its sprites, and only its own, belong to it from now */
+    public static void owns(Object atlasObject, java.util.Collection<? extends net.minecraft.client.renderer.texture.TextureAtlasSprite> sprites) {
+        OWNER.values().removeIf(a -> a == atlasObject);
+        for (var s : sprites) OWNER.put(s.contents(), atlasObject);
+    }
     private static final Map<SpriteContents, Integer> SHEETS = new java.util.concurrent.ConcurrentHashMap<>();   // (concurrent: the frame thread's atlas ticks and the main thread's release during a reload; the audit 11-16)
     /** an interpolated sprite's staging texture (its size, every mip level): the ring uploads there, a GPU copy takes it on
      *  into the atlas - an upload from a buffer straight into the atlas made the N100's (Intel) drawing from it slower (1.20.1: 104 -> 40 fps) */
@@ -95,6 +106,7 @@ public final class GpuAnim {
     /** in place of SpriteContents.upload(x, y, frameX, frameY, byMipLevel); false: vanilla uploads */
     public static boolean copyFrame(SpriteContents c, NativeImage[] mips, int x, int y, int frameX, int frameY) {
         if (atlas == 0 || mips.length == 0 || mips[0].format() != NativeImage.Format.RGBA || blitBroken) return false;
+        if (OWNER.get(c) != atlasOwner) return false;   // not a sprite of the atlas being ticked (a PBR atlas's): vanilla's upload, into the bound texture
         long t0 = System.nanoTime();
         Integer sheet = SHEETS.get(c);
         if (sheet == null) {

@@ -1,0 +1,29 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.lull.nat.mixin",
+  "plugin": "dev.lull.nat.NativeMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "sleepium.refmap.json",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "mixins": [
+    "BlendedNoiseBatchMixin",
+    "ImprovedNoiseAccessor",
+    "NoiseChunkAccessor",
+    "NoiseColumnMixin",
+    "NoiseNodeBatchMixin",
+    "NormalNoiseProgramMixin",
+    "PerlinNoiseAccessor",
+    "SectionWalkMixin",
+    "ShadowWalkAdvancedMixin",
+    "ShadowWalkBoxCullerAccessor",
+    "ShadowWalkBoxMixin",
+    "ShadowWalkBoxedAccessor",
+    "ShadowWalkClosedMixin",
+    "ShadowWalkOpenMixin",
+    "ShadowWalkReversedMixin",
+    "ShiftedNoiseBatchMixin"
+  ]
+}

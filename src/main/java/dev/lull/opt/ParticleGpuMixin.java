@@ -1,6 +1,10 @@
 package dev.lull.opt;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import java.util.Map;
+import java.util.Queue;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.lull.optsupport.ParticleGpu;
@@ -23,6 +27,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ParticleEngine.class)
 public abstract class ParticleGpuMixin {
     private static final String RENDER = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/renderer/LightTexture;Lnet/minecraft/client/Camera;FLnet/minecraft/client/renderer/culling/Frustum;)V";
+
+    // Forge retains an empty queue after the last particle dies. Leave custom render types
+    // alone because their begin/end hooks may do work even without queued particles.
+    @WrapOperation(method = RENDER, remap = false, at = @At(value = "INVOKE",
+            target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;"), require = 0)
+    private Object sleep$skipEmptySheet(Map<?, ?> map, Object type, Operation<Object> get) {
+        Object value = get.call(map, type);
+        if (value instanceof Queue<?> queue && queue.isEmpty() &&
+                (type == ParticleRenderType.PARTICLE_SHEET_OPAQUE || type == ParticleRenderType.PARTICLE_SHEET_LIT ||
+                 type == ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT || type == ParticleRenderType.TERRAIN_SHEET)) {
+            return null;
+        }
+        return value;
+    }
 
     @Inject(method = RENDER, at = @At("HEAD"), remap = false)
     private void sleep$lightOpen(CallbackInfo ci) {

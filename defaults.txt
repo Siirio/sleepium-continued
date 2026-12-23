@@ -1,4 +1,6 @@
 -Dlab.opt.AmbientParticleSkipMixin=true
+# with it: the biome lookup is also skipped where the position can only get a biome without ambient particles
+-Dlab.opt.AmbientCellSkip=true
 -Dlab.opt.AsyncChunkSaveMixin=true
 -Dlab.opt.AsyncChunkSaveStorageMixin=true
 -Dlab.asyncsave.listeners=true
@@ -71,6 +73,8 @@
 -Dlab.opt.QuadGpuMixin=true
 -Dlab.opt.KeyframeJournalMixin=true
 -Dlab.opt.LabPoolsMixin=true
+-Dlab.opt.SharedMeshWorkersMixin=true
+-Dlab.opt.EntityOcclusion=true
 -Dlab.opt.LightLayerCacheMixin=true
 -Dlab.opt.LightRecipeVerifyMixin=true
 -Dlab.opt.LightScoutAoMixin=true
@@ -306,6 +310,19 @@
 # particles wholly behind the camera are not built
 -Dlab.opt.ParticleBehindCullMixin=true
 
+# start and resource reload: netty's channel ids made ready in the background (the first world join does not wait for them)
+-Dlab.startup.channelids=true
+# mod jars' resource lookups and listings answered from an index of their folders (not beside ModernFix)
+-Dlab.startup.modpackindex=true
+# the start's log, no change to what loads: every reload listener's time, the model events, RecipeManager.apply, and a summary of the caches' hits at the menu
+-Dlab.startup.reloadmarks=true
+-Dlab.startup.bakemarks=true
+-Dlab.startup.recipemarks=true
+-Dlab.startup.summary=true
+# the sort of SuffixArray.generate (EMI's search bake at every world join, the creative search) kept on disk under a hash of its input, restored instead of sorted
+# (exact: the same lists come out; -Dlab.startup.searchcache.verify=true sorts as well and compares every value)
+-Dlab.startup.searchcache=true
+
 # mods merged into this one
 # redstone dust updated a network at a time (update order differs from vanilla)
 -Dlab.merged.alternatecurrent=true
@@ -323,6 +340,7 @@
 # a furnace remembers an input with no recipe; crafting grids try the last recipe first
 -Dlab.merged.fastfurnace=true
 -Dlab.merged.fastworkbench=true
+-Dlab.merged.orderedrecipes=true
 # back to the menu while the world saves (tried: leave and rejoin keeps what was built)
 -Dlab.merged.fastquit=true
 # no chunks held loaded around the world spawn
@@ -331,8 +349,24 @@
 -Dlab.merged.fullbright=true
 # screen elements (hotbar, hearts, chat...) drawn in batches
 -Dlab.merged.hudbatch=true
+# from ImmediatelyFast: maps share textures, a larger glyph atlas, font and buffer asked once per string, changing
+# vertex buffers written over in place
+-Dlab.merged.mapatlas=true
+-Dlab.merged.fontatlas=true
+-Dlab.merged.textlookup=true
+-Dlab.merged.bufferupload=true
 # speed-ups for mods of the pack (each one: config/sleepium-compat.toml)
 -Dlab.merged.compat=true
+# FerriteCore's memory savings, built in (none applies while FerriteCore itself is installed)
+-Dlab.merged.ferritecore.neighbors=true
+-Dlab.merged.ferritecore.propertymaps=true
+-Dlab.merged.ferritecore.facesturdy=true
+-Dlab.merged.ferritecore.predicates=true
+-Dlab.merged.ferritecore.multipart=true
+-Dlab.merged.ferritecore.modelstrings=true
+-Dlab.merged.ferritecore.modellists=true
+-Dlab.merged.ferritecore.shapes=true
+-Dlab.merged.ferritecore.quads=true
 
 # all-switches plan (2026-12-08/09): six hot paths, each with a check mode -Dlab.verify.<Name>=true; on after their bench checks (0 mismatches)
 # C2ME's autosave writes one chunk outside its own lock, so the server's chunk work does not wait behind the save
@@ -347,3 +381,97 @@
 -Dlab.opt.ReLibPairedFastMixin=true
 # Emberlens keeps its shader pipeline at world join when the dimension is the same
 -Dlab.opt.IrisDimensionShareMixin=true
+# Emberlens: the GLSL preprocessing and the linked programs of a shader pack kept on disk (sleepium-cache/iris)
+-Dlab.opt.IrisGlslMemoMixin=true
+-Dlab.opt.IrisProgramBinaryMixin=true
+-Dlab.opt.IrisFoliagePrepassMixin=true
+-Dlab.opt.IrisPbrIndexMixin=true
+# Emberlens: no depth copy before the hand (depthtex2) when no program of the shader pack reads it
+-Dlab.opt.IrisHandDepthCopyMixin=true
+# Emberlens: passes of Complementary whose result nothing reads in the selected options are cut short
+-Dlab.opt.IrisExactGlslMixin=true
+# Emberlens: mods that capture beginLevelRendering's boolean (Colorwheel) find one, as with Oculus
+-Dlab.opt.IrisPipelineLocalsMixin=true
+# the ring search of /locate and maps walks only the ring, in vanilla's order
+-Dlab.opt.StructureRingWalkMixin=true
+# Citadel's spawn biome check compares tags without building strings
+-Dlab.opt.CitadelBiomeTagMixin=true
+# Fusion's connected-texture quad key keeps its hash
+-Dlab.opt.FusionQuadKeyHashMixin=true
+# the shadow pass in two layers: terrain from a kept image until a mesh, the sun or the shadow cell changes, entities every frame
+-Dlab.opt.IrisShadowTerrainCacheMixin=true
+# textures first bound on the render thread in earlier runs are decoded by workers at the reload
+-Dlab.opt.TexturePrebuildImageMixin=true
+# memory let go on leaving a level or server (dev.lull.leaks; the AllTheLeaks-class ones give way to AllTheLeaks)
+-Dlab.merged.leaks.hitresult=true
+-Dlab.merged.leaks.emptystack=true
+-Dlab.merged.leaks.framestacks=true
+-Dlab.merged.leaks.dragonmodel=true
+-Dlab.merged.leaks.ticklist=true
+-Dlab.merged.leaks.lastdamage=true
+-Dlab.merged.leaks.advancements=true
+-Dlab.merged.leaks.fakeconnection=true
+-Dlab.merged.leaks.geckolib=true
+-Dlab.merged.leaks.corpse=true
+-Dlab.merged.leaks.ae2=true
+-Dlab.merged.leaks.ae2wtlib=true
+-Dlab.merged.leaks.create=true
+-Dlab.merged.leaks.createaddition=true
+-Dlab.merged.leaks.journeymap=true
+-Dlab.merged.leaks.findme=true
+-Dlab.merged.leaks.iceberg=true
+-Dlab.merged.leaks.ironsspellbooks=true
+-Dlab.merged.leaks.easyvillagers=true
+-Dlab.merged.leaks.mousetweaks=true
+-Dlab.merged.leaks.sereneseasons=true
+-Dlab.merged.leaks.powah=true
+-Dlab.merged.leaks.alexsmobs=true
+-Dlab.merged.leaks.badpackets=true
+-Dlab.merged.leaks.etf=true
+-Dlab.merged.leaks.ownentitysleep=true
+-Dlab.merged.leaks.ownblocksleep=true
+-Dlab.merged.leaks.ownwalks=true
+-Dlab.merged.leaks.ownspread=true
+-Dlab.merged.leaks.ownposes=true
+-Dlab.merged.leaks.ownserver=true
+-Dlab.merged.leaks.clonecaps=true
+-Dlab.merged.leaks.botania=true
+-Dlab.merged.leaks.citadel=true
+-Dlab.merged.leaks.difficultylock=true
+-Dlab.merged.leaks.emi=true
+-Dlab.merged.leaks.ftblibrary=true
+-Dlab.merged.leaks.pneumaticcraft=true
+-Dlab.merged.leaks.integratedtunnels=true
+-Dlab.merged.leaks.zeta=true
+-Dlab.merged.leaks.crashutilities=true
+-Dlab.merged.leaks.ars_nouveau=true
+-Dlab.merged.leaks.listenercache=true
+-Dlab.merged.leaks.entityalloc=true
+-Dlab.merged.leaks.gtceu=true
+-Dlab.merged.leaks.productivebees=true
+-Dlab.merged.leaks.blueskies=true
+-Dlab.merged.leaks.architectury=true
+-Dlab.merged.leaks.xaerominimap=true
+-Dlab.merged.leaks.watut=true
+-Dlab.merged.leaks.twilightforest=true
+-Dlab.merged.leaks.aether=true
+-Dlab.merged.leaks.spark=true
+-Dlab.merged.leaks.moonlight=true
+-Dlab.merged.leaks.cyclopscore=true
+-Dlab.merged.leaks.emiloot=true
+-Dlab.merged.leaks.betterf3=true
+-Dlab.merged.leaks.jei=true
+-Dlab.merged.leaks.jeresources=true
+-Dlab.merged.leaks.ldlib=true
+# the Rust library (native/): terrain noise (whole density columns), Embium's section walk, region and packet zlib, and
+# the animated texture blending of GeckoLib and KnightLib. No Java fallback: the game stops at start without it, or
+# beside a mod that changes the same noise code (-Dlab.native.noise=false and the like switch one part off)
+-Dlab.native.noise=true
+-Dlab.native.blend=true
+-Dlab.native.zlib=true
+-Dlab.native.sections=true
+# the native density column against vanilla's own fill: for the first N such fills (0: off) vanilla fills, the native
+# answer is compared bit for bit afterwards, and a difference stops the game with the interpolator, the point and the
+# program's dump in the log. A run with N > 0 builds exactly the world one without it builds (e.g. 3000 for the first
+# minutes of a new world)
+-Dlab.native.density.verify=0

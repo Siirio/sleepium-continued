@@ -92,6 +92,8 @@ public final class ItemGpu {
     /** render thread: model -> its geometries; workers read the published copy */
     private static final Map<BakedModel, Geo[]> GEOS = new IdentityHashMap<>();
     private static volatile Map<BakedModel, Geo[]> geoSnapshot = new IdentityHashMap<>();
+    /** GEOS changed since the snapshot was taken (render thread) */
+    private static boolean snapshotStale;
     private static final java.util.Set<Object> ASKED = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
     /** a model asked for more geometries than this (quads made anew each time): drawn the vanilla way */
     private static final int MAX_VARIANTS = 16;
@@ -197,6 +199,10 @@ public final class ItemGpu {
             missing = m;
             reload();
         }
+        if (snapshotStale) {
+            snapshotStale = false;
+            geoSnapshot = new IdentityHashMap<>(GEOS);
+        }
     }
 
     // ------------------------------------------------------------------ build (render thread)
@@ -281,9 +287,7 @@ public final class ItemGpu {
         gs = java.util.Arrays.copyOf(gs, gs.length + 1);
         gs[gs.length - 1] = g;
         GEOS.put(model, gs);
-        Map<BakedModel, Geo[]> m = new IdentityHashMap<>(geoSnapshot);
-        m.put(model, gs);
-        geoSnapshot = m;
+        snapshotStale = true;   // published once, at the frame's end (a copy of the whole map for each new model cost time that grew with the square of their count)
         built++;
         if (!orderFree) orderBound++;
         return g;
@@ -323,11 +327,14 @@ public final class ItemGpu {
         return ok;
     }
 
-    /** Resources reloaded: the models and sprites are new objects. */
+    /** Resources reloaded: the models and sprites are new objects, and the arena their geometry sat in is given back. */
     public static void reload() {
         GEOS.clear();
         geoSnapshot = new IdentityHashMap<>();
+        snapshotStale = false;
         SPRITES.clear();
+        PartBatch.reload();
+        QuadGpu.reload();
     }
 
     /** a sorted type an order-free model may be drawn ahead of: translucent blending, LEQUAL, writing depth */

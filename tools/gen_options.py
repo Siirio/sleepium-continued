@@ -21,6 +21,11 @@ OUT = os.path.join(ROOT, 'src', 'main', 'resources', 'assets', 'sleepium', 'opti
 # first matching rule wins: (group, name regex)
 GROUPS = [
     # names the patterns below would file under the wrong page
+    ('worldgen', r'^noise$'),
+    ('chunks', r'^sections$'),
+    ('saving', r'^zlib$'),
+    ('animation', r'^blend$'),
+    ('loading', r'^(neighbors|propertymaps|facesturdy|predicates|multipart|modelstrings|modellists|shapes|quads)$'),
     ('compat', r'^compat$'),
     ('chunks', r'^(UploadBind|LazyChunkBuffer|tintBlend|viewAreaStrips|parallelLists|uboWindows)'),
     ('saving', r'^(listeners|EagerSaveScan|writeThrough|StoredRing)'),
@@ -35,7 +40,7 @@ GROUPS = [
     ('lighting', r'^fullbright'),
     ('chunks', r'^hudbatch'),
     ('chunks', r'^skyblend'),
-    ('loading', r'^(PackIndex|ModelParseBatch|ParallelMipmap|ShaderBinary|LoadingFade)'),
+    ('loading', r'^(channelids|modpackindex|PackIndex|ModelParseBatch|ParallelMipmap|ShaderBinary|LoadingFade)'),
     ('ticks', r'^PartLoopSkip'),   # entity searches (client and server), not part drawing
     ('lighting', r'^(Light|ShaderLight|ClientLight)'),
     ('chunks', r'^(Chunk(Multi|Section|Shader|Upload)|Section(Layer|Lists|ModCount)|FrustumRegion|BlockMesh|VertexSort|SamplerUnit|Uniform|ShaderSampler|Frame|RenderCache|RenderCall|OverworldFog|AmbientParticle|ItemFrame|Texture|ParallelReload|ClientBiome|ClientChunkCacheBiome|GpuAnim|DebugScreen|ForgeHudText|ArmorResource|IrisDimension)'),
@@ -57,6 +62,20 @@ META = {'universal'}
 
 # flags that switch several mixins (no class of their own), described here
 DESCRIPTIONS = {
+    'noise': "Terrain noise is computed in batches by Sleepium's Rust library (Windows x86-64 with AVX2). The same terrain, bit for bit. The game does not start beside a mod that changes the same noise code, such as C2ME.",
+    'sections': "Embium's search for the chunk sections to draw runs in Sleepium's Rust library. The same sections in the same order.",
+    'AmbientCellSkip': 'exp/ambient-skip (client, with AmbientParticleSkipMixin): doAnimateTick also skips the biome lookup of a position whose biome can only come from chunk sections without ambient particles.',
+    'channelids': 'The network library looks up the network adapters in the background while the game starts, so the first world join does not stop for it.',
+    'modpackindex': "Files of mods' resource packs are looked up in an index of each jar's folders instead of asking the jar every time: faster resource loading and reloading, the same files. Not used beside ModernFix.",
+    'neighbors': "A block keeps one list of its states instead of a table in every state (FerriteCore's idea): much less memory with many mods. Same behavior. Not applied while FerriteCore is installed.",
+    'propertymaps': 'Block states with the same property values share one copy of them: less memory. Same behavior. Not applied while FerriteCore is installed.',
+    'facesturdy': 'Block states whose faces can carry the same things share one record of it: less memory. Same behavior. Not applied while FerriteCore is installed.',
+    'predicates': 'Equal conditions of multipart block models are made once: less memory. Same picture. Not applied while FerriteCore is installed.',
+    'multipart': 'Block states made of the same parts share one multipart model: less memory. Same picture. Not applied while FerriteCore is installed.',
+    'modelstrings': 'Equal variant texts in model names are kept once: less memory. Same behavior. Not applied while FerriteCore is installed.',
+    'modellists': 'The face lists of finished block models are cut to their size: less memory. Same picture. Not applied while FerriteCore is installed.',
+    'shapes': 'Block states with equal collision or face shapes share one copy: much less memory with many mods. Same behavior. Not applied while FerriteCore is installed.',
+    'quads': 'Equal faces of block and item models keep their corner data once: less memory. Same picture. Not applied while FerriteCore is installed.',
     'compat': 'Speed-ups for other mods of the pack, as a whole. Off: none of the rows below does anything.',
     'ClientLightCallbackMixin': "Background light: the 'section changed' notices are recorded on the light thread and replayed on the render thread, so every hook on them still runs there.",
     'GeoCubesMixin': "Animated models' parts are drawn from video memory when possible, else the usual way.",
@@ -74,6 +93,7 @@ DESCRIPTIONS = {
     'nospawnchunks': 'No chunks are held loaded around the world spawn, so worlds open much faster. Farms and machines at spawn only run while a player is near them.',
     'fastquit': 'Leaving a world returns to the menu while it is still being saved. Opening a world and closing the game wait for the save to end.',
     'fastfurnace': 'A furnace whose input cannot be smelted no longer searches every recipe again and again. Same results, unless a furnace recipe from a mod looks at more than the input item.',
+    'orderedrecipes': 'Search the current recipes in their original order without creating a stream per lookup.',
     'fastworkbench': 'Crafting grids try the recipe they made last before searching all of them, and the recipe book fills the grid with one search: shift-crafting is much faster with many mods. If two recipes fit the same grid, the one used before stays.',
     'structurelayout': 'Villages and other structures built from pieces are laid out much faster. The same seed gives the same structures as vanilla.',
     'biomesearch': 'Searching for a biome or a structure (/locate, eyes of ender, explorer maps) passes over places whose climate cannot hold it. A place right at a biome border can be missed, so the answer can differ from vanilla.',

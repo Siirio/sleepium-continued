@@ -42,10 +42,6 @@ public final class NetReactor {
     public static volatile boolean flushLater = Boolean.getBoolean("lab.opt.NetFlushLater");
     public static final LongAdder HANDOFFS = new LongAdder();
 
-    /** /sleep bots ab flushlater on|off (lab A/B) */
-    public static void registerAb() {
-        dev.lull.bots.BotLoad.AB.put("flushlater", v -> flushLater = v);
-    }
     public static final LongAdder BATCHED = new LongAdder(), OTHER_THREAD = new LongAdder(), DRAINS = new LongAdder(), EARLY = new LongAdder();
 
     /** a batched packet with a send listener (rare: most sends have none) */

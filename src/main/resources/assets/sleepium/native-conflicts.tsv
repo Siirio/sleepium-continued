@@ -1,0 +1,3 @@
+# Mods whose own change of the noise code Sleepium's native noise cannot share: mod id, what it changes, why. The game stops with this text.
+# Any other mod that changes the same methods is found at startup (MixinTouch) and stops it the same way.
+c2me	ImprovedNoise, PerlinNoise, DensityFunctions$Noise and $ShiftedNoise (c2me-opts-math, c2me-opts-worldgen-puremap)	it rewrites the noise sampling that the native kernels replace; two replacements of one method cannot both be exact

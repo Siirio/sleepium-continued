@@ -106,6 +106,15 @@ public final class MixinYield {
         });
     }
 
+    /** our mixins retired for a higher-ranked mod's job (ModPriority.retiredFor): the report */
+    public static final java.util.Set<String> RETIRED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static String describeMods(java.util.Set<String> mods) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String m : mods) out.add(ModPriority.describe(m));
+        return String.join(", ", out);
+    }
+
     /** the mods a rule asks to give way to always (sleep.mod.<id>.giveWay=always) */
     private static java.util.Set<String> alwaysMods() {
         java.util.Set<String> out = new java.util.TreeSet<>();
@@ -123,16 +132,27 @@ public final class MixinYield {
     private static String decide(String targetClassName, String mixinClassName) {
         String simple = simple(mixinClassName);
         String own = rule("sleep.yield." + simple);
+        String retired = ModPriority.retiredFor(simple);   // its job is a higher-ranked mod's: not offered, so the interface cascade (needsYielded) follows
+        if (retired != null) {
+            RETIRED.add(simple);
+            return "[sleep/opt] " + simple + " not applied: " + retired;
+        }
         Verdict v = yields0(targetClassName, mixinClassName);
         if (v != null) {
             java.util.Set<String> mods = new java.util.TreeSet<>();
             for (String c : v.culprits()) mods.add(c.substring(0, c.indexOf('\t')));
             if (Takeovers.standsBesideEmbium(simple, mods)) return null;
             boolean win = !v.culprits().isEmpty() && ("never".equals(own) || mods.stream().allMatch(m -> "never".equals(rule("sleep.mod." + m + ".giveWay"))));
+            if (win && !ModPriority.mayOverride(mods)) {   // the ranking: a mod ranked above Sleepium keeps its job (ModPriority)
+                System.out.println("[sleep/opt] " + simple + ": a rule asks it to apply over " + describeMods(mods) + ", refused: they outrank Sleepium (-D"
+                        + ModPriority.OVERRIDE_PROPERTY + "=true allows it); it gives way");
+                win = false;
+            }
             if (!win) {
                 for (String c : v.culprits())
-                    note(mixinClassName, c, "gave way: our " + simple + " to its " + simple(c.substring(c.indexOf('\t') + 1)) + " - " + v.why().substring(v.why().indexOf("not applied: ") + 13));
-                return v.why();
+                    note(mixinClassName, c, "gave way: our " + simple + " to its " + simple(c.substring(c.indexOf('\t') + 1)) + " - " + v.why().substring(v.why().indexOf("not applied: ") + 13)
+                            + " [" + ModPriority.describe(c.substring(0, c.indexOf('\t'))) + "]");
+                return v.why() + " [" + describeMods(mods) + "]";
             }
             for (String c : v.culprits())
                 if (!MixinTouch.cancel(c.substring(c.indexOf('\t') + 1), true)) {
@@ -348,12 +368,12 @@ public final class MixinYield {
             int bar = key.indexOf('|');
             if (MixinTouch.redirected(target, key.substring(0, bar), key.substring(bar + 1))) {
                 return new Verdict("[sleep/opt] " + mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1) + " not applied: the call to "
-                        + key.substring(bar + 1) + " in " + targetClassName + "#" + key.substring(0, bar) + " is redirected by another mod's mixin" + byCall(target, key.substring(0, bar), key.substring(bar + 1)),
+                        + MixinTouch.callName(key.substring(bar + 1)) + " in " + targetClassName + "#" + key.substring(0, bar) + " is redirected by another mod's mixin" + byCall(target, key.substring(0, bar), key.substring(bar + 1)),
                         MixinTouch.culpritsCall(target, key.substring(0, bar), key.substring(bar + 1)));
             }
             if (MixinTouch.argsModified(target, key.substring(0, bar), key.substring(bar + 1))) {   // their @ModifyArg(s) after our redirect
                 return new Verdict("[sleep/opt] " + mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1) + " not applied: another mod's mixin changes the arguments of the call to "
-                        + key.substring(bar + 1) + " in " + targetClassName + "#" + key.substring(0, bar) + byCall(target, key.substring(0, bar), key.substring(bar + 1)),
+                        + MixinTouch.callName(key.substring(bar + 1)) + " in " + targetClassName + "#" + key.substring(0, bar) + byCall(target, key.substring(0, bar), key.substring(bar + 1)),
                         MixinTouch.culpritsCall(target, key.substring(0, bar), key.substring(bar + 1)));
             }
         }
@@ -361,7 +381,7 @@ public final class MixinYield {
             int bar = key.indexOf('|');
             if (MixinTouch.redirected(target, key.substring(0, bar), key.substring(bar + 1))) {
                 return new Verdict("[sleep/opt] " + mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1) + " not applied: the call to "
-                        + key.substring(bar + 1) + " in " + targetClassName + "#" + key.substring(0, bar) + " is redirected by another mod's mixin" + byCall(target, key.substring(0, bar), key.substring(bar + 1)),
+                        + MixinTouch.callName(key.substring(bar + 1)) + " in " + targetClassName + "#" + key.substring(0, bar) + " is redirected by another mod's mixin" + byCall(target, key.substring(0, bar), key.substring(bar + 1)),
                         MixinTouch.culpritsCall(target, key.substring(0, bar), key.substring(bar + 1)));
             }
         }
@@ -391,13 +411,24 @@ public final class MixinYield {
             if (!overwrite(m)) continue;
             if (Boolean.getBoolean("sleep.mixinIndex.debug"))
                 System.out.println("[sleep/opt] yield check: " + mixinClassName + " overwrites " + target + "#" + m.name + " touched=" + MixinTouch.touched(target, m.name, m.desc));
-            if (MixinTouch.touched(target, m.name, m.desc)) {
+            if (MixinTouch.touched(target, m.name, m.desc) && !(wrappable(cn) && !MixinTouch.touchedInside(target, m.name))) {
                 return new Verdict("[sleep/opt] " + mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1) + " not applied: "
                         + targetClassName + "#" + m.name + " is changed by another mod's mixin (our overwrite would break it)" + by(target, m.name),
                         MixinTouch.culprits(target, m.name));
             }
         }
         return null;
+    }
+
+    /** our mixin declares that other mods may wrap its overwrites ({@link MixinTouch#WRAPPABLE}) */
+    private static boolean wrappable(ClassNode cn) {
+        for (java.util.List<AnnotationNode> l : java.util.Arrays.asList(cn.visibleAnnotations, cn.invisibleAnnotations))
+            if (l != null) for (AnnotationNode a : l)
+                if ("Lorg/spongepowered/asm/mixin/Mixin;".equals(a.desc) && a.values != null) {
+                    int i = a.values.indexOf("priority");
+                    if (i >= 0) return Integer.valueOf(MixinTouch.WRAPPABLE).equals(a.values.get(i + 1));
+                }
+        return false;
     }
 
     /** any annotation of Mixin's (Shadow, Unique, an injector, Accessor...): not a plain merged method */

@@ -9,6 +9,7 @@ import dev.lull.merged.compat.core.ElysiumSoundTransformers;
 import dev.lull.merged.compat.core.EtfWarm;
 import dev.lull.merged.compat.core.FlywheelWarm;
 import dev.lull.merged.compat.core.LeakTrackerPruner;
+import dev.lull.merged.compat.core.RenderFixLog;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModList;
@@ -45,6 +46,7 @@ public final class Compat {
                 FlywheelWarm.register();
             }
             if (mods.isLoaded("entity_texture_features")) EtfWarm.register();
+            RenderFixLog.register(modBus);
         }
     }
 }

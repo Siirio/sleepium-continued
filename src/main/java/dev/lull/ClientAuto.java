@@ -1055,6 +1055,15 @@ public final class ClientAuto {
                     }
                     String classList = System.getProperty("sleep.clientAuto.load");
                     if (classList != null) loadClasses(classList);   // one mod set's mixins, where another mod's stop the audit
+                    if (Boolean.getBoolean("sleep.clientAuto.hold")) {   // join, go to the view, stay: another run (evidence) measures
+                        if (System.getProperty("sleep.clientAuto.tp") != null) command(mc, SCENE_TP);
+                        String viewCmd = System.getProperty("sleep.clientAuto.holdCommand");   // "a|b": commands after the teleport (e.g. onto the surface)
+                        if (viewCmd != null) for (String c : viewCmd.split("[|]")) command(mc, c.trim().replace(',', ' '));
+                        command(mc, "gamemode " + GAMEMODE);
+                        log("hold: in the world at the view, nothing else is scripted");
+                        enter(Phase.DONE);
+                        return;
+                    }
                     if (HAS_SCENE) command(mc, SCENE_TP);   // go there first: the scene's chunks must be loaded before it is built
                     else if (OPEN != null && System.getProperty("sleep.clientAuto.tp") != null) command(mc, SCENE_TP);   // a saved world: the view to measure
                     enter(Phase.SETTLE);

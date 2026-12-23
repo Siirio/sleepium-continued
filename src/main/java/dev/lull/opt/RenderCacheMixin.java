@@ -46,15 +46,15 @@ public abstract class RenderCacheMixin {
     private void draw(EntityRenderer r, Entity e, float yaw, float pt, PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original) {
         // a ParallelRender job merged inside the dispatcher (another mod's mixin in render: ParallelRender.INNER)
         if (dev.lull.optsupport.ParallelRender.innerMerge(e, yaw, pt, pose, buffers, light)) return;
-        if (dev.lull.optsupport.RenderCache.bypass || dev.lull.optsupport.ShaderPack.on()) {   // CacheTune (workers draw faster here), or a shader pack
+        if (dev.lull.optsupport.RenderCache.bypass || dev.lull.optsupport.ShaderPack.cacheDrawsLive()) {   // CacheTune (workers draw faster here), or a shader pack's shadow pass
             original.call(r, e, yaw, pt, pose, buffers, light);
             return;
         }
-        dev.lull.DrawStats.phaseBegin(8);
+        dev.lull.Probes.phaseBegin(8);
         try {
             cached(r, e, yaw, pt, pose, buffers, light, original);
         } finally {
-            dev.lull.DrawStats.phaseEnd(8);
+            dev.lull.Probes.phaseEnd(8);
         }
     }
 
@@ -85,11 +85,11 @@ public abstract class RenderCacheMixin {
             return;
         }
         var d = dev.lull.optsupport.RenderCacheDraws.enterEntity(r, e, yaw, light, original);   // no lambda per call
-        dev.lull.DrawStats.phaseBegin(9);
+        dev.lull.Probes.phaseBegin(9);
         try {
             RenderCache.render(e, r.getClass(), d, pt, pose, buffers, light, OverlayTexture.NO_OVERLAY, yaw, key, (EntityRenderDispatcher) (Object) this);
         } finally {
-            dev.lull.DrawStats.phaseEnd(9);
+            dev.lull.Probes.phaseEnd(9);
             dev.lull.optsupport.RenderCacheDraws.exitEntity(d);
         }
     }

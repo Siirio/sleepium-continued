@@ -5,6 +5,8 @@ import dev.lull.optsupport.DisabledGroups;
 import dev.lull.optsupport.ShaderPack;
 import dev.lull.optsupport.Takeovers;
 import dev.lull.optsupport.ZipListing;
+import dev.lull.TickTimer;
+import dev.lull.GpuTimer;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
@@ -27,7 +29,87 @@ import java.util.zip.ZipOutputStream;
 public final class Checks {
     private Checks() {}
 
+    private static Set<String> hard(String injector, String at, int priority) {
+        org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
+        cn.name = "Foreign";
+        var mixin = new org.objectweb.asm.tree.AnnotationNode("Lorg/spongepowered/asm/mixin/Mixin;");
+        mixin.values = java.util.List.of("priority", priority);
+        cn.invisibleAnnotations = java.util.List.of(mixin);
+        var m = new org.objectweb.asm.tree.MethodNode(0, "handler", "()V", null, null);
+        var a = new org.objectweb.asm.tree.AnnotationNode(injector);
+        a.values = new java.util.ArrayList<>(java.util.List.of("method", java.util.List.of("compute")));
+        if (at != null) {
+            var point = new org.objectweb.asm.tree.AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;");
+            point.values = java.util.List.of("value", at);
+            a.values.add("at");
+            a.values.add(java.util.List.of(point));
+        }
+        m.visibleAnnotations = java.util.List.of(a);
+        cn.methods.add(m);
+        Set<String> out = new java.util.HashSet<>();
+        dev.lull.optsupport.MixinTouch.collectHard(cn, out);
+        return out;
+    }
+
     public static void main(String[] args) throws Exception {
+        // which foreign injectors a wrappable overwrite of ours stands under
+        check(hard("Lorg/spongepowered/asm/mixin/injection/Inject;", "HEAD", 1000).isEmpty(), "inject at head wraps");
+        check(hard("Lorg/spongepowered/asm/mixin/injection/Inject;", "RETURN", 1000).isEmpty(), "inject at return wraps");
+        check(hard("Lorg/spongepowered/asm/mixin/injection/Inject;", "INVOKE", 1000).contains("compute"), "inject at a call needs the body");
+        check(hard("Lorg/spongepowered/asm/mixin/injection/Inject;", "TAIL", 1000).contains("compute"), "the last return differs by body");
+        check(hard("Lorg/spongepowered/asm/mixin/injection/Redirect;", "HEAD", 1000).contains("compute"), "a redirect needs the body");
+        check(hard("Lorg/spongepowered/asm/mixin/injection/Inject;", "HEAD", 100).contains("compute"), "not above our priority");
+        check(hard("Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;", null, 1000).isEmpty(), "a method wrapper wraps");
+
+        // two calls of one name in one method are one call only with the same owner and signature
+        String mailbox = dev.lull.optsupport.MixinTouch.callSite("Lnet/minecraft/util/thread/ProcessorMailbox;create(Ljava/util/concurrent/Executor;Ljava/lang/String;)Lnet/minecraft/util/thread/ProcessorMailbox;");
+        String randomState = dev.lull.optsupport.MixinTouch.callSite("Lnet/minecraft/world/level/levelgen/RandomState;create(Lnet/minecraft/world/level/levelgen/NoiseGeneratorSettings;Lnet/minecraft/core/HolderGetter;J)Lnet/minecraft/world/level/levelgen/RandomState;");
+        check(mailbox.startsWith("create|net/minecraft/util/thread/ProcessorMailbox|(Ljava/util/concurrent/Executor;"), "call site: " + mailbox);
+        check(!dev.lull.optsupport.MixinTouch.sameCall(mailbox, randomState), "another owner's create is another call");
+        check(dev.lull.optsupport.MixinTouch.sameCall(mailbox, mailbox), "the same call");
+        check(dev.lull.optsupport.MixinTouch.sameCall(mailbox, "create"), "a bare name may be any owner's");
+        check(dev.lull.optsupport.MixinTouch.sameCall(mailbox, dev.lull.optsupport.MixinTouch.callSite("create")), "a target without owner and signature too");
+        check(!dev.lull.optsupport.MixinTouch.sameCall(mailbox, "createX"), "another name");
+        check(dev.lull.optsupport.MixinTouch.sameCall(mailbox, dev.lull.optsupport.MixinTouch.callSite("net.minecraft.util.thread.ProcessorMailbox.create")), "a dotted owner");
+
+        // the foliage pre-pass: allowed only when the pack keeps every opaque texel
+        String vs = "#version 330 core\nvec2 _vert_tex_diffuse_coord;\nvoid _vert_init() { _vert_tex_diffuse_coord = a_TexCoord; }\nvoid main() { _vert_init(); }";
+        String fs = "#version 330 core\nvoid main() { if (color.a <= 1.0E-5) {discard;} if (dither + 0.01 < snowFadeOut) discard; if (!(iris_FragData0.a > iris_currentAlphaTest)) { discard; } }";
+        check(dev.lull.optsupport.FoliagePrepass.refusal(vs, fs) == null, "alpha discards and the snow layer fade");
+        check(dev.lull.optsupport.FoliagePrepass.refusal(vs, fs + "if (dither > fog) discard;") != null, "a discard by distance");
+        check(dev.lull.optsupport.FoliagePrepass.refusal("void main() {}", fs) != null, "unknown vertex layout");
+        check(dev.lull.optsupport.FoliagePrepass.refusal(vs, fs + "gl_FragDepth = 1.0;") != null, "written depth");
+        {
+            var box = new net.minecraft.world.phys.AABB(10, 0, 0, 11, 1, 1);
+            var eye = new net.minecraft.world.phys.Vec3(0.5, 0.5, 0.5);
+            var wall = new net.minecraft.world.phys.AABB(5, 0, 0, 6, 1, 1);
+            check(dev.lull.optsupport.adaptive.OpaqueOcclusion.covers(wall, eye, box, 0), "behind a wall");
+            check(!dev.lull.optsupport.adaptive.OpaqueOcclusion.covers(wall, eye, box.move(0, 1, 0), 0), "visible edge");
+            check(!dev.lull.optsupport.adaptive.OpaqueOcclusion.covers(null, eye, box, 0), "open air");
+            check(!dev.lull.optsupport.adaptive.OpaqueOcclusion.covers(wall.move(10, 0, 0), eye, box, 0), "wall behind target");
+        }
+        {
+            var policy = new dev.lull.optsupport.ShadowReuse();
+            for (int i = 0; i < 4; i++) {
+                check(!policy.bypass(i), "initial shadow sampling");
+                policy.record(false, i);
+            }
+            check(policy.bypass(4), "changing meshes use native frustum");
+            check(!policy.bypass(4), "stable terrain retries cache immediately");
+            for (int i = 0; i < 4; i++) policy.record(false, i);
+            for (int i = 4; i < 16; i++) check(policy.bypass(i), "bounded native interval");
+            check(!policy.bypass(16), "retry after burst");
+            for (int i = 0; i < 4; i++) policy.record(false, i);
+            policy.reset();
+            check(!policy.bypass(99), "pipeline reset");
+        }
+        check(dev.lull.optsupport.ShadowTerrainCache.inBox(96, 64, 0, 0, 70, 0, 116), "a section inside the shadow box");
+        check(!dev.lull.optsupport.ShadowTerrainCache.inBox(144, 64, 0, 0, 70, 0, 116), "a chunk arriving at the edge of the render distance");
+        String rewritten = dev.lull.optsupport.FoliagePrepass.vertex(vs);
+        check(rewritten.contains("_vert_tex_diffuse_coord = a_TexCoord; sleep_uv = _vert_tex_diffuse_coord;")
+                && rewritten.indexOf("out vec2 sleep_uv;") < rewritten.indexOf("void _vert_init()"), "vertex hands on the coordinate");
+        check(dev.lull.optsupport.FoliagePrepass.fragment("#version 330 core\nvoid main() {}").startsWith("#version 330 core\nuniform"), "fragment keeps the version");
+
         // the four groups Emberlens 1.8.12 switches off
         Set<String> off = Set.of("mixin.features.render.world.sky", "mixin.features.render.entity.fast_render",
                 "mixin.features.render.entity.cull", "mixin.features.render.gui.font");
@@ -40,8 +122,16 @@ public final class Checks {
         check(!DisabledGroups.covers(Set.of(), "features.render.world.sky.ClientLevelMixin"), "nothing switched off");
         // each takeover follows its own switch
         check(Takeovers.embiumLeavesOut(key -> false).isEmpty(), "all switches off: Embium keeps every job");
-        check(Takeovers.embiumLeavesOut("lab.opt.SpriteInterpolateMixin"::equals)
-                .equals(java.util.List.of("features.textures.animations.upload.SpriteContentsInterpolationMixin")), "one switch, one job");
+        check(Takeovers.embiumLeavesOut("lab.opt.SpriteInterpolateMixin"::equals).isEmpty(), "Embium is rank 1: it keeps every job by default");
+        String prevTakeovers = System.getProperty("sleep.arbiter.allowTakeovers");
+        System.setProperty("sleep.arbiter.allowTakeovers", "true");
+        try {
+            check(Takeovers.embiumLeavesOut("lab.opt.SpriteInterpolateMixin"::equals)
+                    .equals(java.util.List.of("features.textures.animations.upload.SpriteContentsInterpolationMixin")), "one switch, one job");
+        } finally {
+            if (prevTakeovers == null) System.clearProperty("sleep.arbiter.allowTakeovers");
+            else System.setProperty("sleep.arbiter.allowTakeovers", prevTakeovers);
+        }
         installedRenderer(false);
         check(!Takeovers.standsBesideEmbium("UniformDedupeMixin", Set.of("embeddium")), "another build under its id: gives way");
         installedRenderer(true);
@@ -60,7 +150,68 @@ public final class Checks {
         check(ShaderPack.on(), "pack on: own drawing stands aside");
         zipListing();
         batchedExecutor();
+        frameStatistics();
+        schedulerClear();
+        NativeChecks.run();
+        Wave1Checks.run();
+        NoiseKernelChecks.run();
+        StartupChecks.run();
+        EvidenceChecks.run();
+        StateChecks.run();
+        LeakChecks.run();
+        AmbientChecks.run();
+        TextureShareChecks.run();
+        PaletteTickChecks.run();
         System.out.println("unit checks passed");
+    }
+
+    private static void schedulerClear() {
+        dev.lull.optsupport.LabScheduler queue = new dev.lull.optsupport.LabScheduler();
+        queue.add(10_000, 1);
+        check(queue.takeDue(10_000) == 1, "scheduler initializes the old epoch");
+        queue.endTick(10_000);
+        queue.add(10_002, 2);
+        queue.add(20_000, 3);
+        check(queue.size() == 2, "old epoch has ring and heap entries");
+        queue.clear();
+        check(queue.size() == 0 && queue.added == 0 && queue.taken == 0, "clear resets pending counts and statistics");
+        queue.add(2, 4);
+        check(queue.takeDue(1) == dev.lull.optsupport.LabScheduler.NONE, "new epoch does not release a future entry");
+        check(queue.takeDue(2) == 4, "clear permits an earlier game-time epoch");
+        queue.endTick(2);
+        check(queue.takeDue(20_001) == dev.lull.optsupport.LabScheduler.NONE, "clear discards old ring and heap entries");
+        queue.clear();
+        queue.clear();
+        check(queue.size() == 0, "clear is safe when already empty");
+    }
+
+    private static void frameStatistics() {
+        TickTimer.Stats empty = TickTimer.Stats.of(new long[0], 0);
+        check(Double.isNaN(empty.onePercentLowFps()), "empty frames have no 1% low FPS");
+        TickTimer.Stats single = TickTimer.Stats.of(new long[] {2_000_000}, 1);
+        check(single.onePercentLowFps() == 500, "one frame: reciprocal duration");
+        long[] frames = new long[101];
+        java.util.Arrays.fill(frames, 1_000_000);
+        frames[0] = 9_000_000;
+        frames[1] = 3_000_000;
+        TickTimer.Stats stats = TickTimer.Stats.of(frames, frames.length);
+        check(stats.p99() == 3_000_000, "nearest-rank p99 of 101 frames");
+        check(stats.slowestOnePercentMean() == 6_000_000, "ceil(1%) selects the two slowest frames");
+        check(Math.abs(stats.onePercentLowFps() - 1000.0 / 6) < 1e-9, "1% low uses mean duration, not mean reciprocal");
+        check(frames[0] == 9_000_000, "statistics do not reorder recorded frames");
+        check(TickTimer.Stats.complete(131_072, 131_072, 131_072), "last capacity slot remains valid");
+        check(!TickTimer.Stats.complete(131_073, 131_072, 131_072), "first overflow invalidates coverage");
+        check(!TickTimer.Stats.complete(1, 0, 131_072), "missing frame invalidates coverage");
+        check(Float.isNaN(GpuTimer.frameMs(0)), "GPU frame is missing before any query");
+        check(Float.isNaN(GpuTimer.latMs(0)), "GPU latency is missing before any query");
+        check(Float.isNaN(GpuTimer.frameMs(131_072)), "GPU capacity overflow stays missing");
+        boolean rejected = false;
+        try {
+            TickTimer.Stats.of(new long[1], 2);
+        } catch (IllegalArgumentException expected) {
+            rejected = true;
+        }
+        check(rejected, "sample count cannot exceed its array");
     }
 
     /** the indexed listing of a zip gives what a walk over the whole zip gives, in the same order */

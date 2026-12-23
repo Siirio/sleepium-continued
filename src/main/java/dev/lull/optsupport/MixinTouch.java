@@ -129,18 +129,80 @@ public final class MixinTouch {
         return out;
     }
 
-    /** foreign @Redirects by target class: "method|invoked name" (filled with the index) */
+    /** by target class, what {@link #collectHard} finds in the foreign mixins (filled with the index) */
+    private static final Map<String, Set<String>> HARD = new java.util.HashMap<>();
+
+    /** Does a foreign mixin change method {@code name} in a way our wrappable overwrite cannot stand under? */
+    public static boolean touchedInside(String internalName, String name) {
+        index();
+        Set<String> t = HARD.get(internalName);
+        if (t == null) return false;
+        if (t.contains(ALL) || t.contains(official(name))) return true;
+        for (String w : t) if (w.startsWith(WILD)) return true;
+        return false;
+    }
+
+    /** foreign @Redirects by target class: "method|call", a call as {@link #callSite} writes it (filled with the index) */
     private static final Map<String, Set<String>> REDIRECTS = new java.util.HashMap<>();
-    /** foreign @ModifyArg / @ModifyArgs by target class: "method|invoked name" (filled with the index) */
+    /** foreign @ModifyArg / @ModifyArgs by target class: "method|call" (filled with the index) */
     private static final Map<String, Set<String>> ARGMODS = new java.util.HashMap<>();
 
     /** Does a foreign mixin @Redirect the call to {@code invoked} inside {@code method} of this class? */
     public static boolean redirected(String internalName, String method, String invoked) {
         index();
-        Set<String> r = REDIRECTS.get(internalName);
-        method = official(method);
-        invoked = official(invoked);
-        return r != null && (r.contains(method + "|" + invoked) || r.contains(ALL + "|" + invoked));
+        return hasCall(REDIRECTS.get(internalName), official(method), invoked);
+    }
+
+    /** {@code invoked} is a method name, or a call as {@link #callSite} writes it. */
+    private static boolean hasCall(Set<String> calls, String method, String invoked) {
+        if (calls == null) return false;
+        for (String key : calls) {
+            int bar = key.indexOf('|');
+            String m = key.substring(0, bar);
+            if ((m.equals(method) || m.equals(ALL)) && sameCall(key.substring(bar + 1), invoked)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether two calls can be the same instruction: the same name, and the same owner and signature where both write
+     * them ({@code RandomState.create} is not {@code ProcessorMailbox.create}).
+     */
+    public static boolean sameCall(String a, String b) {
+        String[] x = a.split("\\|", -1), y = b.split("\\|", -1);
+        if (!official(x[0]).equals(official(y[0]))) return false;
+        for (int i = 1; i < Math.min(x.length, y.length); i++)
+            if (!x[i].isEmpty() && !y[i].isEmpty() && !x[i].equals(y[i])) return false;
+        return true;
+    }
+
+    /** The name of a call written by {@link #callSite} (or of a bare name). */
+    static String callName(String call) {
+        int bar = call.indexOf('|');
+        return bar < 0 ? call : call.substring(0, bar);
+    }
+
+    /**
+     * An @At target as "name|owner|signature": the owner an internal name; owner and signature empty when the target
+     * leaves them out.
+     */
+    public static String callSite(String target) {
+        String s = ref(target).trim();
+        String name = invokedName(target), owner = "", desc = "";
+        int paren = s.indexOf('(');
+        if (paren >= 0) {
+            desc = s.substring(paren);
+            s = s.substring(0, paren);
+        }
+        int colon = s.indexOf(':');
+        if (colon >= 0) {
+            desc = s.substring(colon + 1);
+            s = s.substring(0, colon);
+        }
+        int semi = s.indexOf(';');
+        if (s.startsWith("L") && semi > 0) owner = s.substring(1, semi);
+        else if (s.lastIndexOf('.') > 0) owner = s.substring(0, s.lastIndexOf('.'));
+        return name + "|" + owner.replace('.', '/') + "|" + desc.replace(" ", "");
     }
 
     /**
@@ -150,10 +212,7 @@ public final class MixinTouch {
      */
     public static boolean argsModified(String internalName, String method, String invoked) {
         index();
-        Set<String> r = ARGMODS.get(internalName);
-        method = official(method);
-        invoked = official(invoked);
-        return r != null && (r.contains(method + "|" + invoked) || r.contains(ALL + "|" + invoked));
+        return hasCall(ARGMODS.get(internalName), official(method), invoked);
     }
 
     private static final Set<String> REDIRECT = Set.of("Lorg/spongepowered/asm/mixin/injection/Redirect;"),
@@ -183,7 +242,7 @@ public final class MixinTouch {
                         else methods.add(nameOf(String.valueOf(v)));
                     } else if ("at".equals(a.values.get(i)) && v instanceof AnnotationNode at && at.values != null) {
                         for (int k = 0; k + 1 < at.values.size(); k += 2)
-                            if ("target".equals(at.values.get(k))) invoked = invokedName(String.valueOf(at.values.get(k + 1)));
+                            if ("target".equals(at.values.get(k))) invoked = callSite(String.valueOf(at.values.get(k + 1)));
                     }
                 }
                 if (invoked != null) for (String mm : methods) out.add(mm + "|" + invoked);
@@ -243,11 +302,12 @@ public final class MixinTouch {
                     } catch (Throwable t) {
                         continue;
                     }
-                    Set<String> methods = new HashSet<>();
+                    Set<String> methods = new HashSet<>(), hard = new HashSet<>();
                     List<String> reds, args, ows;
                     REFMAP.set(refMapper(mc, cn.name));
                     try {
                         collect(cn, methods);
+                        collectHard(cn, hard);
                         reds = redirectKeys(cn);
                         args = argKeys(cn);
                         ows = overwriteNames(cn);
@@ -256,6 +316,7 @@ public final class MixinTouch {
                     }
                     for (String target : targets(cn)) {
                         m.computeIfAbsent(target, k -> new HashSet<>()).addAll(methods);
+                        HARD.computeIfAbsent(target, k -> new HashSet<>()).addAll(hard);
                         if (!reds.isEmpty()) REDIRECTS.computeIfAbsent(target, k -> new HashSet<>()).addAll(reds);
                         if (!args.isEmpty()) ARGMODS.computeIfAbsent(target, k -> new HashSet<>()).addAll(args);
                         if (!ows.isEmpty()) OVERWRITES.computeIfAbsent(target, k -> new HashSet<>()).addAll(ows);
@@ -296,7 +357,8 @@ public final class MixinTouch {
                         String pkg = o.get("package").getAsString();
                         if (pkg.startsWith("dev.lull") || pkg.startsWith("dev.probe")) continue;
                         com.google.gson.JsonObject refmap = refMapFile(file, o);
-                        Set<String> off = "embeddium".equals(modId) ? disabledGroups(mods) : Set.of();
+                        Set<String> off = "embeddium".equals(modId) ? disabledGroups(mods)
+                                : "radium".equals(modId) || "lithium".equals(modId) ? lithiumDisabled(file, mods) : Set.of();
                         for (String key : new String[] {"mixins", "client", "server"}) {
                             if (!o.has(key) || !o.get(key).isJsonArray()) continue;
                             for (var e : o.getAsJsonArray(key)) {
@@ -340,6 +402,55 @@ public final class MixinTouch {
                         if (Boolean.FALSE.equals(value)) off.add(String.valueOf(key));
                     });
             });
+        return off;
+    }
+
+    /**
+     * The options Radium (Lithium's config, CaffeineConfig) has switched off, as "mixin.a.b" keys: the defaults file of its
+     * jar ({@code mixin.experimental=false}, {@code mixin.block.hopper=false} ...), config/lithium.properties, and what mods
+     * set false under {@code lithium:options}. An option that is off - or any parent of it - never applies its mixins
+     * (CaffeineConfig.getEffectiveOptionForMixin: the first disabled option on the path wins), so a mixin of ours must not
+     * give way to them (FireCheckLoop gave way to Radium's block_caching.fire_lava_touching, which is off by default).
+     * Reads only; the player's file is never written.
+     */
+    private static Set<String> lithiumDisabled(net.minecraftforge.fml.loading.moddiscovery.ModFile file, net.minecraftforge.fml.loading.LoadingModList mods) {
+        Map<String, Boolean> on = new java.util.HashMap<>();
+        Map<String, Boolean> user = new java.util.HashMap<>();
+        try {
+            java.nio.file.Path defaults = file.findResource("assets", "lithium", "lithium-mixin-config-default.properties");
+            if (defaults != null && java.nio.file.Files.exists(defaults)) {
+                java.util.Properties p = new java.util.Properties();
+                try (var in = java.nio.file.Files.newInputStream(defaults)) { p.load(in); }
+                p.forEach((k, v) -> on.put(String.valueOf(k), Boolean.parseBoolean(String.valueOf(v).trim())));
+            }
+            java.nio.file.Path cfg = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("lithium.properties");
+            if (java.nio.file.Files.exists(cfg)) {
+                java.util.Properties p = new java.util.Properties();
+                try (var in = java.nio.file.Files.newInputStream(cfg)) { p.load(in); }
+                p.forEach((k, v) -> {
+                    String val = String.valueOf(v).trim();
+                    if (val.equalsIgnoreCase("true") || val.equalsIgnoreCase("false")) user.put(String.valueOf(k), Boolean.parseBoolean(val));
+                });
+            }
+        } catch (Throwable t) {
+            System.out.println("[sleep/opt] Radium's options not read (its mixins all count as applied): " + t);
+            return Set.of();
+        }
+        if (on.isEmpty()) return Set.of();
+        // the player's value for an option sets its children too (CaffeineConfig.applyChildOptionsStateChecks), a child's own value after that
+        for (var e : user.entrySet())
+            for (String k : on.keySet())
+                if (k.startsWith(e.getKey() + ".") && !user.containsKey(k)) on.put(k, e.getValue());
+        on.putAll(user);
+        for (var mod : mods.getMods())
+            mod.getConfigElement("lithium:options").ifPresent(o -> {
+                if (o instanceof Map<?, ?> options)
+                    options.forEach((key, value) -> {
+                        if (Boolean.FALSE.equals(value) && on.containsKey(String.valueOf(key))) on.put(String.valueOf(key), false);
+                    });
+            });
+        Set<String> off = new HashSet<>();
+        on.forEach((k, v) -> { if (!v) off.add(k); });
         return off;
     }
 
@@ -467,11 +578,12 @@ public final class MixinTouch {
         List<String> ts = targets(cn);
         if (ts.isEmpty()) return;
         if (indexingConfig != null) MIXIN_CONFIG.putIfAbsent(cn.name.replace('/', '.'), indexingConfig);
-        Set<String> methods = new HashSet<>();
+        Set<String> methods = new HashSet<>(), hard = new HashSet<>();
         List<String> reds, args, ows;
         REFMAP.set(refMapEntries(refmap, cn.name));
         try {
             collect(cn, methods);
+            collectHard(cn, hard);
             reds = redirectKeys(cn);
             args = argKeys(cn);
             ows = overwriteNames(cn);
@@ -480,6 +592,7 @@ public final class MixinTouch {
         }
         for (String target : ts) {
             m.computeIfAbsent(target, k -> new HashSet<>()).addAll(methods);
+            HARD.computeIfAbsent(target, k -> new HashSet<>()).addAll(hard);
             if (!reds.isEmpty()) REDIRECTS.computeIfAbsent(target, k -> new HashSet<>()).addAll(reds);
             if (!args.isEmpty()) ARGMODS.computeIfAbsent(target, k -> new HashSet<>()).addAll(args);
             if (!ows.isEmpty()) OVERWRITES.computeIfAbsent(target, k -> new HashSet<>()).addAll(ows);
@@ -507,13 +620,15 @@ public final class MixinTouch {
         ows.forEach(add);
         for (String k : reds) {
             add.accept(k.substring(0, k.indexOf('|')));
-            WHO.computeIfAbsent(target + "#" + k, x -> new java.util.LinkedHashSet<>()).add(label);   // the call itself: "method|invoked"
-            WHO_MIX.computeIfAbsent(target + "#" + k, x -> new java.util.LinkedHashSet<>()).add(culprit);
+            String call = target + "#" + k.substring(0, k.indexOf('|', k.indexOf('|') + 1));   // "method|name"
+            WHO.computeIfAbsent(call, x -> new java.util.LinkedHashSet<>()).add(label);
+            WHO_MIX.computeIfAbsent(call, x -> new java.util.LinkedHashSet<>()).add(culprit);
         }
         for (String k : args) {
             add.accept(k.substring(0, k.indexOf('|')));
-            WHO.computeIfAbsent(target + "#" + k, x -> new java.util.LinkedHashSet<>()).add(label);
-            WHO_MIX.computeIfAbsent(target + "#" + k, x -> new java.util.LinkedHashSet<>()).add(culprit);
+            String call = target + "#" + k.substring(0, k.indexOf('|', k.indexOf('|') + 1));
+            WHO.computeIfAbsent(call, x -> new java.util.LinkedHashSet<>()).add(label);
+            WHO_MIX.computeIfAbsent(call, x -> new java.util.LinkedHashSet<>()).add(culprit);
         }
     }
 
@@ -604,7 +719,7 @@ public final class MixinTouch {
     static Set<String> culpritsCall(String internalName, String method, String invoked) {
         index();
         Set<String> out = new java.util.LinkedHashSet<>();
-        Set<String> a = WHO_MIX.get(internalName + "#" + official(method) + "|" + official(invoked)), b = WHO_MIX.get(internalName + "#*|" + official(invoked));
+        Set<String> a = WHO_MIX.get(internalName + "#" + official(method) + "|" + official(callName(invoked))), b = WHO_MIX.get(internalName + "#*|" + official(callName(invoked)));
         if (a != null) out.addAll(a);
         if (b != null) out.addAll(b);
         return out.isEmpty() ? culprits(internalName, method) : out;
@@ -669,7 +784,7 @@ public final class MixinTouch {
     public static String whoCall(String internalName, String method, String invoked) {
         index();
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
-        Set<String> a = WHO.get(internalName + "#" + method + "|" + invoked), b = WHO.get(internalName + "#*|" + invoked);
+        Set<String> a = WHO.get(internalName + "#" + method + "|" + callName(invoked)), b = WHO.get(internalName + "#*|" + callName(invoked));
         if (a != null) out.addAll(a);
         if (b != null) out.addAll(b);
         return out.isEmpty() ? who(internalName, method) : String.join(", ", out);
@@ -758,8 +873,63 @@ public final class MixinTouch {
     }
 
     static void collect(ClassNode cn, Set<String> out) {
+        collect(cn, out, false);
+    }
+
+    /**
+     * The priority an overwrite of ours declares to let other mods wrap it: Mixin lets an injector into a merged method
+     * only from a mixin of a higher priority than the one that merged it.
+     */
+    public static final int WRAPPABLE = 100;
+
+    /**
+     * The methods this mixin changes in a way an {@code @Overwrite} of ours at {@link #WRAPPABLE} cannot stand under.
+     * Injectors that only look at the method from outside do not count: {@code @Inject} at HEAD or RETURN without local
+     * capture, {@code @ModifyVariable} at HEAD, {@code @ModifyReturnValue} at RETURN and {@code @WrapMethod} work on any
+     * body. A mixin whose own priority is not above ours counts with everything.
+     */
+    public static void collectHard(ClassNode cn, Set<String> out) {
+        collect(cn, out, priority(cn) > WRAPPABLE);
+    }
+
+    private static int priority(ClassNode cn) {
+        for (List<AnnotationNode> l : java.util.Arrays.asList(cn.visibleAnnotations, cn.invisibleAnnotations))
+            if (l != null) for (AnnotationNode a : l)
+                if (a.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;") && value(a, "priority") instanceof Integer p) return p;
+        return 1000;
+    }
+
+    private static Object value(AnnotationNode a, String key) {
+        if (a.values != null) for (int i = 0; i + 1 < a.values.size(); i += 2) if (key.equals(a.values.get(i))) return a.values.get(i + 1);
+        return null;
+    }
+
+    /** an injector that works on whatever body the method has */
+    private static boolean outside(AnnotationNode a) {
+        String d = a.desc;
+        if (d.endsWith("/WrapMethod;")) return true;
+        boolean inject = d.equals("Lorg/spongepowered/asm/mixin/injection/Inject;"), variable = d.endsWith("/injection/ModifyVariable;"),
+                result = d.endsWith("/ModifyReturnValue;");
+        if (!inject && !variable && !result) return false;
+        Object locals = value(a, "locals");
+        if (value(a, "slice") != null || locals instanceof String[] e && !e[1].equals("NO_CAPTURE")) return false;
+        List<?> ats = value(a, "at") instanceof List<?> l ? l : value(a, "at") == null ? List.of() : List.of(value(a, "at"));
+        if (ats.isEmpty()) return false;
+        for (Object o : ats) {
+            if (!(o instanceof AnnotationNode at) || !(value(at, "value") instanceof String where)) return false;
+            if (!(where.equals("HEAD") && (inject || variable) || where.equals("RETURN") && (inject || result))) return false;
+        }
+        return true;
+    }
+
+    private static void collect(ClassNode cn, Set<String> out, boolean outsideAllowed) {
         for (MethodNode m : cn.methods) {
             if (m.name.equals("<clinit>")) continue;
+            if (outsideAllowed) {
+                List<AnnotationNode> all = annotations(m);
+                if (!all.isEmpty() && all.stream().allMatch(a -> outside(a) || a.desc.startsWith("Lorg/spongepowered/asm/mixin/Unique")
+                        || a.desc.startsWith("Lorg/spongepowered/asm/mixin/Dynamic")) && all.stream().anyMatch(MixinTouch::outside)) continue;
+            }
             boolean injector = false, passive = false;
             for (AnnotationNode a : annotations(m)) {
                 String d = a.desc;

@@ -9,20 +9,26 @@ import org.lwjgl.opengl.GL33C;
  * costs one driver round trip per 32 frames and does not change what is measured.
  */
 public final class GpuTimer {
-    private static final int RING = 64, HALF = RING / 2;
+    private static final int RING = 64;
     private static final int[] BEGIN = new int[RING], END = new int[RING];
     private static int slot;
     private static long written, frames, gpuNanos, notReady;
     /** the GPU time of each frame since the reset (ms; NaN: not read) - the frame log's gpu_ms column */
-    private static final float[] PER_FRAME = new float[1 << 16];
+    private static final float[] PER_FRAME = new float[1 << 17];
     private static final int[] SLOT_FRAME = new int[RING];
+    private static long duplicates;
+
+    static {
+        java.util.Arrays.fill(PER_FRAME, Float.NaN);
+        java.util.Arrays.fill(SLOT_FRAME, -1);
+    }
 
     public static float frameMs(int i) {
         return i >= 0 && i < PER_FRAME.length ? PER_FRAME[i] : Float.NaN;
     }
 
     /** each frame's end on the GPU clock (ns; 0: not read) - the frame log's gpu_gap_ms: the interval the GPU finished frames at */
-    private static final long[] END_AT = new long[1 << 16];
+    private static final long[] END_AT = new long[1 << 17];
 
     /**
      * the GPU clock when the CPU began a frame's rendering (glGetInteger64(GL_TIMESTAMP): the GPU's time now) and the
@@ -30,7 +36,11 @@ public final class GpuTimer {
      */
     private static final long[] CPU_AT = new long[RING];
     private static final boolean LAT_ON = Boolean.getBoolean("sleep.drawStats.lat");
-    private static final float[] LAT = new float[1 << 16];
+    private static final float[] LAT = new float[1 << 17];
+
+    static {
+        java.util.Arrays.fill(LAT, Float.NaN);
+    }
 
     public static float latMs(int i) {
         return i >= 0 && i < LAT.length ? LAT[i] : Float.NaN;
@@ -97,6 +107,8 @@ public final class GpuTimer {
         java.util.Arrays.fill(PER_FRAME, Float.NaN);
         java.util.Arrays.fill(END_AT, 0L);
         java.util.Arrays.fill(LAT, Float.NaN);
+        java.util.Arrays.fill(SLOT_FRAME, -1);
+        duplicates = 0;
         notReady = 0;
         written = 0;
         slot = 0;
@@ -104,6 +116,7 @@ public final class GpuTimer {
 
     public static void begin() {
         if (!DrawStats.active) return;
+        SLOT_FRAME[slot] = ClientMeter.measuring() ? ClientMeter.frameIndex() : (int) written;
         if (BEGIN[0] == 0) {
             GL15C.glGenQueries(BEGIN);
             GL15C.glGenQueries(END);
@@ -118,51 +131,79 @@ public final class GpuTimer {
         if (!DrawStats.active || BEGIN[0] == 0) return;
         statSwitch(-1);
         GL33C.glQueryCounter(END[slot], GL33C.GL_TIMESTAMP);
-        SLOT_FRAME[slot] = (int) written;
         written++;
         slot = (slot + 1) % RING;
         if (written >= RING) {
             // one slot a frame: the one about to be overwritten, written RING frames ago - read only if the driver says
             // its result is there (11-14: reading a half of the ring at once every 32 frames made the Intel driver wait
             // for the GPU - a 40-50 ms frame every 200 ms on the N100)
-            int i = slot;
-            if (GL15C.glGetQueryObjecti(END[i], GL15C.GL_QUERY_RESULT_AVAILABLE) == 0) {
-                notReady++;
-                return;
-            }
-            {
-                long b = GL33C.glGetQueryObjecti64(BEGIN[i], GL15C.GL_QUERY_RESULT), e = GL33C.glGetQueryObjecti64(END[i], GL15C.GL_QUERY_RESULT);
-                gpuNanos += e - b;
-                frames++;
-                int fno = SLOT_FRAME[i];
-                if (fno < PER_FRAME.length) {
-                    PER_FRAME[fno] = (e - b) / 1e6f;
-                    END_AT[fno] = e;
-                    if (LAT_ON) LAT[fno] = (e - CPU_AT[i]) / 1e6f;
-                }
-                int n = SC[i];   // the sections: from each timestamp to the next (the last to the frame's end)
-                long prev = b;
-                String prevName = "(before renderLevel)";
-                for (int k = 0; k < n; k++) {
-                    long t = GL33C.glGetQueryObjecti64(SQ[i][k], GL15C.GL_QUERY_RESULT);
-                    GPU_SECTIONS.computeIfAbsent(prevName, x -> new long[1])[0] += t - prev;
-                    prev = t;
-                    prevName = SN[i][k];
-                }
-                GPU_SECTIONS.computeIfAbsent(prevName, x -> new long[1])[0] += e - prev;
-                if (PIPELINE && PQ[i] != null)
-                    for (int k = 0; k < n; k++) {
-                        long[] acc = STAT_SECTIONS.computeIfAbsent(SN[i][k], x -> new long[3]);
-                        for (int q = 0; q < 3; q++) acc[q] += GL33C.glGetQueryObjecti64(PQ[i][k * 3 + q], GL15C.GL_QUERY_RESULT);
-                    }
-            }
+            readSlot(slot);
         }
+    }
+
+    private static void readSlot(int i) {
+        if (SLOT_FRAME[i] < 0) return;
+        if (!ready(END[i]) || !ready(BEGIN[i])) {
+            notReady++;
+            return;
+        }
+        for (int k = 0; k < SC[i]; k++) {
+            if (!ready(SQ[i][k])) return;
+            if (PIPELINE && PQ[i] != null)
+                for (int q = 0; q < 3; q++) if (!ready(PQ[i][k * 3 + q])) return;
+        }
+        long b = GL33C.glGetQueryObjecti64(BEGIN[i], GL15C.GL_QUERY_RESULT), e = GL33C.glGetQueryObjecti64(END[i], GL15C.GL_QUERY_RESULT);
+        gpuNanos += e - b;
+        frames++;
+        int fno = SLOT_FRAME[i];
+        SLOT_FRAME[i] = -1;
+        if (fno >= 0 && fno < PER_FRAME.length) {
+            if (!Float.isNaN(PER_FRAME[fno])) duplicates++;
+            PER_FRAME[fno] = (e - b) / 1e6f;
+            END_AT[fno] = e;
+            if (LAT_ON) LAT[fno] = (e - CPU_AT[i]) / 1e6f;
+        }
+        int n = SC[i];   // the sections: from each timestamp to the next (the last to the frame's end)
+        long prev = b;
+        String prevName = "(before renderLevel)";
+        for (int k = 0; k < n; k++) {
+            long t = GL33C.glGetQueryObjecti64(SQ[i][k], GL15C.GL_QUERY_RESULT);
+            GPU_SECTIONS.computeIfAbsent(prevName, x -> new long[1])[0] += t - prev;
+            prev = t;
+            prevName = SN[i][k];
+        }
+        GPU_SECTIONS.computeIfAbsent(prevName, x -> new long[1])[0] += e - prev;
+        if (PIPELINE && PQ[i] != null)
+            for (int k = 0; k < n; k++) {
+                long[] acc = STAT_SECTIONS.computeIfAbsent(SN[i][k], x -> new long[3]);
+                for (int q = 0; q < 3; q++) acc[q] += GL33C.glGetQueryObjecti64(PQ[i][k * 3 + q], GL15C.GL_QUERY_RESULT);
+            }
+    }
+
+    private static boolean ready(int query) {
+        return GL15C.glGetQueryObjecti(query, GL15C.GL_QUERY_RESULT_AVAILABLE) != 0;
+    }
+
+    /** Read completed queries only. Pending or overwritten queries keep their original frame missing. */
+    static void collectReady() {
+        if (BEGIN[0] != 0) for (int i = 0; i < RING; i++) readSlot(i);
+    }
+
+    static int covered(int count) {
+        int covered = 0;
+        for (int i = 0; i < Math.min(count, PER_FRAME.length); i++) if (!Float.isNaN(PER_FRAME[i])) covered++;
+        return covered;
+    }
+
+    static boolean complete(int count) {
+        return count > 0 && written == count && duplicates == 0 && covered(count) == count;
     }
 
     static String report() {
         if (frames == 0) return "gpu time: no samples";
         StringBuilder sb = new StringBuilder(String.format(java.util.Locale.ROOT, "gpu time (render start -> end on the GPU clock): %.3f ms per frame (%d frames, %d not ready when read)",
                 gpuNanos / 1e6 / frames, frames, notReady));
+        sb.append(String.format(java.util.Locale.ROOT, " recorded=%d capacity=%d covered=%d duplicates=%d complete=%s", written, PER_FRAME.length, covered((int) Math.min(written, Integer.MAX_VALUE)), duplicates, complete((int) Math.min(written, Integer.MAX_VALUE))));
         sb.append("\n  gpu time by renderLevel section (ms per frame):");
         GPU_SECTIONS.forEach((k, t) -> sb.append(String.format(java.util.Locale.ROOT, " %s %.3f;", k, t[0] / 1e6 / frames)));
         if (PIPELINE) {

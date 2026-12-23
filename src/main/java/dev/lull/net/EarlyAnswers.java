@@ -33,21 +33,6 @@ public final class EarlyAnswers {
     /** the runtime switch of interleaved A/B windows (BotLoad: /sleep bots ab earlyAnswers on|off) */
     public static volatile boolean active = true;
 
-    static {
-        if (ON) {
-            dev.lull.bots.BotLoad.AB.put("earlyAnswers", v -> active = v);
-            dev.lull.bots.BotLoad.WINDOWS.add(new dev.lull.bots.BotLoad.Window() {
-                public void start() {
-                    report();
-                }
-
-                public String end(long ticks) {
-                    long ns = NANOS.sum();
-                    return report() + String.format(java.util.Locale.ROOT, ", %.3f ms a tick in them (%s)", ticks == 0 ? 0 : ns / 1e6 / ticks, active ? "on" : "off");
-                }
-            });
-        }
-    }
     private static MinecraftServer server;
     /** inside tickServer (server thread only): a waitForTasks there is not between ticks */
     private static boolean ticking;

@@ -316,6 +316,21 @@ public final class TickPoses {
 
     private static long frame;
 
+    /** render thread, the client's level gone (dev.lull.leaks): no frame draws it again, so every pair is freed */
+    static void release() {
+        if (!TickAsync.WALKING.isEmpty()) return;
+        for (Map<Entity, Pair> pairs : java.util.List.of(PAIRS, SPARE)) {
+            for (Iterator<Pair> it = pairs.values().iterator(); it.hasNext(); ) {
+                Pair p = it.next();
+                if (p.done || p.claimed.compareAndSet(false, true)) {
+                    runPrep(p);
+                    p.free();
+                }
+                it.remove();
+            }
+        }
+    }
+
     /** ParallelRender.drain's end: pairs of entities not drawn for a while (gone, out of view) freed */
     static void endFrame() {
         if ((++frame & 255) != 0 || PAIRS.isEmpty() || !TickAsync.WALKING.isEmpty()) return;   // (a walk running: its pairs are in use)

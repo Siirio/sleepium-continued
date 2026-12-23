@@ -136,6 +136,7 @@ public final class ParallelRender {
     public static void reloaded() {
         epoch++;
         CHECKS.clear();
+        SHADER_CHECKS.clear();
     }
 
     // ------------------------------------------------------------------ per-worker renderer sets
@@ -265,6 +266,7 @@ public final class ParallelRender {
         final org.joml.Matrix3f innerNormal = new org.joml.Matrix3f();
         MultiBufferSource buffers;
         boolean parallel;
+        boolean ember;
         volatile boolean done, ok;
         final RenderCache.Rec out = new RenderCache.Rec();
         final List<com.mojang.blaze3d.pipeline.RenderCall> calls = new ArrayList<>();
@@ -284,6 +286,7 @@ public final class ParallelRender {
         @Override
         public void run() {
             if (!claimed.compareAndSet(false, true)) return;   // the render thread took it while waiting
+            runner = Thread.currentThread();
             if (tick != null) {   // TickPoses: the tick's pair interpolated at this frame's partial tick
                 Set ts = null;
                 try {
@@ -348,19 +351,50 @@ public final class ParallelRender {
             }
         }
 
+        /** the worker that claimed the job (set by it): who the render thread waits for */
+        volatile Thread runner;
+        /** the render thread stopped waiting: the worker holds a lock this thread holds, and neither can go on */
+        volatile boolean abandoned;
+
+        private static final java.lang.management.ThreadMXBean THREADS = java.lang.management.ManagementFactory.getThreadMXBean();
+
+        /**
+         * Waits for the job. A job the worker is still drawing is waited for (the draw is the work), but not forever
+         * behind a deadlock: when the worker waits on a lock the render thread holds, no finish can come, so the job is
+         * let go (ok false: this thread draws the entity itself) and its slot replaced (see {@link #replaceIfAbandoned}).
+         */
         void await() {
             if (done) return;
             synchronized (this) {
                 while (!done) {
                     try {
-                        wait();
+                        wait(2);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
+                        return;
+                    }
+                    if (!done && heldUpByThisThread()) {
+                        abandoned = true;
+                        ok = false;
                         return;
                     }
                 }
             }
         }
+
+        private boolean heldUpByThisThread() {
+            Thread r = runner;
+            if (r == null) return false;
+            Thread.State st = r.getState();
+            if (st != Thread.State.BLOCKED && st != Thread.State.WAITING && st != Thread.State.TIMED_WAITING) return false;
+            java.lang.management.ThreadInfo info = THREADS.getThreadInfo(r.getId());
+            return info != null && info.getLockOwnerId() == Thread.currentThread().getId();
+        }
+    }
+
+    /** a job the render thread let go of is still held by its worker: its queue slot gets a new job */
+    private static void replaceIfAbandoned(int slot, Job j) {
+        if (j.abandoned) QUEUE.set(slot, new Job());
     }
 
     private static final List<Job> QUEUE = new ArrayList<>();
@@ -484,7 +518,8 @@ public final class ParallelRender {
         j.buffers = buffers;
         j.done = false;
         j.ok = false;
-        j.parallel = eligible(e, buffers);
+        j.ember = ShaderPack.on();
+        j.parallel = eligible(e, buffers, j.ember);
         j.rendererOnly = false;
         j.tick = null;
         j.hold = false;
@@ -514,7 +549,7 @@ public final class ParallelRender {
         // parts), so the check compares them too - before, jobs with parts were never checked (a worker-wrong GeckoLib
         // renderer would have stayed on the workers)
         j.decided = CHECK && CHECK_PARTS && INNER && j.parallel && j.tick == null && !j.hold && j.snap == null;
-        j.check = j.decided && pick(e.getType());
+        j.check = j.decided && pick(j);
         j.claimed.set(!j.parallel);   // set last: a stale pool entry of this reused job may run it only when it is a complete parallel job
         jobs++;
         if (size == 1) frameEntitiesAt = System.nanoTime();   // (the job just queued is the frame's first)
@@ -645,7 +680,7 @@ public final class ParallelRender {
         for (String[] w : workerCode)
             for (String c : MixinTouch.touchers(w[0], w[1])) {
                 if (c.equals("?")) return "unknown mixins in " + w[0] + "." + w[1];
-                if (hookers.contains(c) && !EmfAdapter.covers(c) && !RenderFieldFlow.trusted(c))
+                if (hookers.contains(c) && !EmfAdapter.covers(c) && !RenderHookScope.covers(c, w[0], w[1]) && !RenderFieldFlow.trusted(c))
                     return c + " is in the dispatcher and in " + w[0].substring(w[0].lastIndexOf('/') + 1) + "." + w[1]
                             + (RenderFieldFlow.of(c) == null ? "" : " (field flow: " + RenderFieldFlow.of(c).why() + ")");
             }
@@ -668,7 +703,7 @@ public final class ParallelRender {
                     + ", render overwritten " + MixinTouch.overwritten("net/minecraft/client/renderer/entity/EntityRenderDispatcher", "render")
                     + ", its renderer call redirected " + MixinTouch.redirected("net/minecraft/client/renderer/entity/EntityRenderDispatcher", "render", "render")
                     + "; mods there " + dispatchMods + (INNER ? "" : "; not merged inside: " + autoInner()) + ")"
-                    + (EmfAdapter.ON ? "; " + EmfAdapter.report() : ""));
+                    + "; " + EmfAdapter.report());
     }
 
     /**
@@ -743,6 +778,7 @@ public final class ParallelRender {
     private static final boolean CHECK_DENSE = !DISPATCH_UNTOUCHED;
     /** render thread: per entity type {jobs merged, mismatches}; counted again after a resource reload */
     private static final java.util.IdentityHashMap<net.minecraft.world.entity.EntityType<?>, int[]> CHECKS = new java.util.IdentityHashMap<>();
+    private static final java.util.IdentityHashMap<net.minecraft.world.entity.EntityType<?>, int[]> SHADER_CHECKS = new java.util.IdentityHashMap<>();
     private static long checked, checkMismatches, checkClose;
     /** -Dlab.prender.emfTolerance: how far (blocks) a worker's vertex may be from the render thread's with EmfAdapter on */
     private static final float EMF_TOLERANCE = Float.parseFloat(System.getProperty("lab.prender.emfTolerance", "0.25"));
@@ -752,14 +788,16 @@ public final class ParallelRender {
         if (!CHECK) return false;
         if (j.decided) return j.check;   // picked when queued (its bones as bytes)
         if (j.parts.size() > 0) return false;   // parts recorded: not comparable as bytes
-        return pick(j.entity.getType());
+        return pick(j);
     }
 
-    private static boolean pick(net.minecraft.world.entity.EntityType<?> type) {
-        int[] c = CHECKS.get(type);
-        if (c == null) CHECKS.put(type, c = new int[2]);
+    private static boolean pick(Job j) {
+        var checks = j.ember ? SHADER_CHECKS : CHECKS;
+        var type = j.entity.getType();
+        int[] c = checks.get(type);
+        if (c == null) checks.put(type, c = new int[2]);
         int n = c[0]++;
-        return n < CHECK_FIRST || n % (CHECK_DENSE ? 16 : CHECK_EVERY) == 0;
+        return n < (j.ember ? Math.max(8, CHECK_FIRST) : CHECK_FIRST) || n % (CHECK_DENSE ? 16 : CHECK_EVERY) == 0;
     }
 
     /**
@@ -770,14 +808,14 @@ public final class ParallelRender {
         VERIFY_REC.finish(VERIFY_OUT);
         checked++;
         if (VERIFY_OUT.sameAs(j.out)) return false;
-        if (EmfAdapter.active() && VERIFY_OUT.closeTo(j.out, EMF_TOLERANCE)) {   // EMF's poses: per renderer set, close (EmfAdapter)
+        if (!j.ember && EmfAdapter.active() && VERIFY_OUT.closeTo(j.out, EMF_TOLERANCE)) {   // EMF's poses: per renderer set, close (EmfAdapter)
             checkClose++;
             return false;
         }
         checkMismatches++;
         net.minecraft.world.entity.EntityType<?> type = j.entity.getType();
-        if (++CHECKS.get(type)[1] == CHECK_LIMIT) {
-            WORKER_REFUSED.add(type);
+        if (++(j.ember ? SHADER_CHECKS : CHECKS).get(type)[1] == CHECK_LIMIT) {
+            if (!j.ember) WORKER_REFUSED.add(type);
             System.out.println("[sleep/opt] parallel render: " + type + " kept on the render thread: rendered inside the call another mod wraps, it differs from the worker's ("
                     + describe(VERIFY_OUT, j.out).replace("\n", ";") + ")");
         }
@@ -797,7 +835,10 @@ public final class ParallelRender {
         Job j = innerArmed;
         if (j == null || j.entity != e) return false;
         innerArmed = null;
-        if (yaw != j.yaw || pt != j.pt || light != j.light || buffers != j.buffers || !pose.last().pose().equals(j.innerPose)
+        if (yaw != j.yaw || pt != j.pt || light != j.light
+                || (j.ember ? !ShaderPack.on() || ShaderPack.shadowPass() || !EmberEntityPass.matches(buffers, j.buffers)
+                        || !EmberEntityPass.bind(j.out) : buffers != j.buffers)
+                || !pose.last().pose().equals(j.innerPose)
                 || !pose.last().normal().equals(j.innerNormal)) {
             mergeFallbacks++;
             j.calls.clear();
@@ -843,6 +884,7 @@ public final class ParallelRender {
         journaled += j.calls.size();
         j.calls.clear();
         RenderCache.append(j.out, buffers);
+        if (j.ember && !j.out.types.isEmpty()) EmberEntityPass.merged();
         merged = true;
         return true;
     }
@@ -863,6 +905,7 @@ public final class ParallelRender {
      * thread replays them: cheaper than a job on a desktop CPU; on a phone's cores 28 us an object, 17 ms a frame in
      * client_entities, where the workers without the cache were faster). Recording stays on the render thread.
      */
+    private static final boolean RENDER_CACHE_ENABLED = Boolean.getBoolean("lab.opt.RenderCacheMixin");
     static final boolean CACHED_ON_WORKERS = Boolean.getBoolean("lab.prender.cachedOnWorkers");
 
     private static long frameEntitiesAt;
@@ -1215,19 +1258,25 @@ public final class ParallelRender {
         return false;
     }
 
-    private static boolean eligible(Entity e, MultiBufferSource buffers) {
-        if (innerOff || !DISPATCH_UNTOUCHED && !INNER) return no(0);
-        if (ShaderPack.on()) return no(1);   // the shaderpack's vertex ids are render-thread state
+    private static boolean eligible(Entity e, MultiBufferSource buffers, boolean ember) {
+        if (innerOff || !DISPATCH_UNTOUCHED && !INNER || RenderHookScope.mainThreadOnly(e)) return no(0);
+        if (ember) {
+            int[] checks = SHADER_CHECKS.get(e.getType());
+            if (!INNER || !CHECK || ShaderPack.shadowPass() || (checks != null && checks[1] >= CHECK_LIMIT)) return no(1);
+        }
         if (!WORKER_REFUSED.isEmpty() && WORKER_REFUSED.contains(e.getType())) return no(2);
         Minecraft mc = Minecraft.getInstance();
         EntityRenderDispatcher d = mc.getEntityRenderDispatcher();
-        if (LIB_UNSAFE.get(d.getRenderer(e).getClass())) return no(3);
+        var renderer = d.getRenderer(e);
+        var rendererClass = renderer.getClass();
+        if (LIB_UNSAFE.get(rendererClass)) return no(3);
         if (buffers != mc.renderBuffers().bufferSource() || e instanceof AbstractClientPlayer || e.hasCustomName() || e.displayFireAnimation() && !FLAME_ON_WORKERS && !INNER
                 || d.shouldRenderHitBoxes()) return no(4);
-        if (listened != 0 && !LISTENERS_ON_WORKERS && (anyListener || EventSites.postsListened(d.getRenderer(e).getClass(), listened))) return no(5);
+        if (listened != 0 && !LISTENERS_ON_WORKERS && (anyListener || EventSites.postsListened(rendererClass, listened))) return no(5);
         if (dev.lull.api.Compat.parallelRenderExcluded(e)) return no(6);
-        if (!(!Boolean.getBoolean("lab.opt.RenderCacheMixin") || RenderCache.bypass || RenderCache.animated(e) || dev.lull.api.Compat.renderCacheExcluded(e))
+        if (RENDER_CACHE_ENABLED && !RenderCache.bypass && !RenderCache.animated(e) && !dev.lull.api.Compat.renderCacheExcluded(e)
                 && !(CACHED_ON_WORKERS && RenderCache.replayable(e))) return no(7);
+        if (ember && (!EmberEntityPass.eligible(e, renderer) || Coatings.of(e) != 0 || Coatings.damage(e) != 0)) return no(1);
         // with the render cache on: what it draws the vanilla way (animated, or excluded from it by Compat)
         return true;
     }
@@ -1308,6 +1357,7 @@ public final class ParallelRender {
                     j.await();
                     FrameProfile.INSTANCE.pop();
                 } else j.await();
+                replaceIfAbandoned(i, j);
                 j.tick = null;
                 long m0 = DRAIN_TIME ? System.nanoTime() : 0;
                 boolean merged = j.ok && (j.gpuTick ? TickPoses.mergeGpu(tp, j) : PartBatch.mergeJob(j.parts, j.buffers));
@@ -1356,6 +1406,7 @@ public final class ParallelRender {
                     j.await();
                     FrameProfile.INSTANCE.pop();
                 } else j.await();
+                replaceIfAbandoned(i, j);
                 if (j.ok) {
                     if (VERIFY) verify(inv, j);
                     // through vanilla's renderEntity: its dispatcher call takes the job's bytes (merge)
@@ -1675,6 +1726,7 @@ public final class ParallelRender {
         if (INNER || j.rendererOnly) {   // the renderer alone: the dispatcher's flame and shadow are drawn by the dispatcher at the merge
             j.innerPose.set(pose.last().pose());
             j.innerNormal.set(pose.last().normal());
+            rec.deferTags = j.ember;
             Object etf = s.locals != null && EmfAdapter.active() ? EmfAdapter.mount(e) : null;   // as ETF's dispatcher hook
             try {
                 r.render(e, yaw, pt, pose, rec, light);

@@ -223,6 +223,12 @@ public final class QuadGpu {
         if (runN > 0 && bb == runBb) close(true);
     }
 
+    /** Resources reloaded: the keys hold the old quads and the geometry they name was in the arena PartBatch gave back. */
+    static void reload() {
+        GEOS.clear();
+        SEEN.clear();
+    }
+
     /** End of the frame's level render: the open run closed. */
     public static void endFrame() {
         close(false);

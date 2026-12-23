@@ -1,0 +1,28 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.lull.leaks.mixin",
+  "plugin": "dev.lull.leaks.LeakMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "sleepium.refmap.json",
+  "mixins": [
+    "EntityTickListMixin",
+    "ItemStackEntityMixin",
+    "DroppedItemOwnerMixin",
+    "FakeLevelListMixin",
+    "SparkServerMixin",
+    "CrashTimerMixin",
+    "DummyWorldProfilerMixin",
+    "RecipeCrawlMapsMixin",
+    "Ae2wtlibTabMixin",
+    "EntityAllocationMixin",
+    "ContainerAllocationMixin"
+  ],
+  "client": [
+    "GeoArmorRendererMixin",
+    "TrackedInstanceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

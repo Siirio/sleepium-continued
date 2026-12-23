@@ -49,17 +49,17 @@ public final class FrameProfile implements ProfilerFiller {
 
     /** the server's window: the client's measured window (an integrated server), else always */
     private static boolean measuringServer() {
-        return dev.lull.ClientMeter.measuring();
+        return dev.lull.Probes.measuring();
     }
 
     private boolean counting() {
-        return this == SERVER ? measuringServer() : dev.lull.ClientMeter.measuring();
+        return this == SERVER ? measuringServer() : dev.lull.Probes.measuring();
     }
 
     /** the window's frames counted (the frame thread's GameRenderer.render calls) */
     public static void frame() {
         INSTANCE.depth = 0;   // (a frame starts at the root: a section left open by another mod's early return ends here)
-        if (dev.lull.ClientMeter.measuring()) INSTANCE.frames++;
+        if (dev.lull.Probes.measuring()) INSTANCE.frames++;
     }
 
     private int child(int p, String name) {

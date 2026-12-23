@@ -19,8 +19,12 @@ import java.util.concurrent.ExecutorService;
 public final class LabPools {
     /** the background workers: 4; with ParallelWorldgen (its steps wait for a worker with 4: notes/41) half the cores, 4 to 8 -
      *  8 here (16 cores), 4 on a friend's 8-core machine; lab.opt.bgThreads sets it */
-    private static final int BG = Integer.getInteger("lab.opt.bgThreads", Boolean.getBoolean("lab.opt.ParallelWorldgenMixin")
-            ? Math.max(4, Math.min(8, Runtime.getRuntime().availableProcessors() / 2)) : 4);
+    /** with Embium's builds on this pool too: every core but the render and server threads' (a LabRuntime holds 16) */
+    private static final boolean SHARED = Boolean.getBoolean("lab.opt.SharedMeshWorkersMixin");
+    private static final int BG = Integer.getInteger("lab.opt.bgThreads", SHARED
+            ? Math.max(4, Math.min(16, Runtime.getRuntime().availableProcessors() - 2))
+            : Boolean.getBoolean("lab.opt.ParallelWorldgenMixin") ? Math.max(4, Math.min(8, Runtime.getRuntime().availableProcessors() / 2)) : 4);
+    private static volatile LabRuntime background;
     private static final int IO = Integer.getInteger("lab.opt.ioThreads", 4);
 
     private LabPools() {}
@@ -28,6 +32,7 @@ public final class LabPools {
     public static ExecutorService background(String serviceName, Thread.UncaughtExceptionHandler handler) {
         LabRuntime rt = new LabRuntime(LabRuntime.Config.of("Worker-" + serviceName, BG)
                 .withPriority(OsThreads.BELOW_NORMAL).withHandler(handler));
+        background = rt;
         System.out.println("[sleep/opt] LabRuntime background pool 'Worker-" + serviceName + "': " + BG
                 + " workers, BELOW_NORMAL, native priorities: " + OsThreads.nativeAvailable());
         // commonPool cannot be redirected: its only user is NeoForge's bootstrap (JarModuleFinder parallel stream),
@@ -36,6 +41,17 @@ public final class LabPools {
         if (cp > 2) System.out.println("[sleep/opt] commonPool parallelism " + cp
                 + ": add -Djava.util.concurrent.ForkJoinPool.common.parallelism=2 (bootstrap spawns " + cp + " idle threads)");
         return rt;
+    }
+
+    /**
+     * The background pool as Embium's builder, or null when Sleepium did not make it. Builds go to the first lane: a few
+     * are queued at a time and are on screen, generation queues thousands.
+     */
+    public static me.jellysquid.mods.sodium.client.render.chunk.compile.executor.ChunkBuilder.SharedWorkers meshWorkers() {
+        LabRuntime rt = background;
+        if (!SHARED || rt == null) return null;
+        return new me.jellysquid.mods.sodium.client.render.chunk.compile.executor.ChunkBuilder.SharedWorkers(
+                task -> rt.execute(task, LabRuntime.Lane.TICK), rt.workerCount());
     }
 
     public static ExecutorService io(String name, boolean daemon, Thread.UncaughtExceptionHandler handler) {

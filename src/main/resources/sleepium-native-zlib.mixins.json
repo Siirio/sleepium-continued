@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.lull.nat.zlib.mixin",
+  "plugin": "dev.lull.nat.zlib.ZlibMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "sleepium.refmap.json",
+  "mixins": [
+    "RegionZlibMixin",
+    "PacketDeflateMixin",
+    "PacketInflateMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

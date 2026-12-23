@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.Overwrite;
  * BulkSectionAccess.getBlockState over the same sections. The targets are walked by index when the list is
  * RandomAccess (the same elements in the same order, without an iterator per block).
  */
-@Mixin(OreFeature.class)
+@Mixin(value = OreFeature.class, priority = dev.lull.optsupport.MixinTouch.WRAPPABLE)
 public abstract class WorldgenFeatureOreMixin {
     /**
      * @author probe

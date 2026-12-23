@@ -20,6 +20,9 @@ import java.util.zip.ZipFile;
  */
 public final class ZipListing {
     private static final Map<ZipFile, ZipListing> OF = Collections.synchronizedMap(new WeakHashMap<>());
+    /** packs indexed, entries read into the indexes, listings answered from them (the start's summary) */
+    public static final java.util.concurrent.atomic.LongAdder PACKS = new java.util.concurrent.atomic.LongAdder(),
+            ENTRIES = new java.util.concurrent.atomic.LongAdder(), ANSWERS = new java.util.concurrent.atomic.LongAdder();
 
     /** "assets/<namespace>/<directory>/" -> the entries below it, in zip order */
     private final Map<String, List<ZipEntry>> byDirectory = new HashMap<>();
@@ -30,6 +33,7 @@ public final class ZipListing {
         Set<String> seen = new HashSet<>();
         while (entries.hasMoreElements()) {
             ZipEntry entry = entries.nextElement();
+            ENTRIES.increment();
             String name = entry.getName();
             String directory = directoryOf(name);
             if (directory != null) byDirectory.computeIfAbsent(directory, k -> new ArrayList<>()).add(entry);
@@ -44,16 +48,19 @@ public final class ZipListing {
         if (known != null) return known;
         ZipListing made = new ZipListing(entries.get());   // outside the lock: packs are listed on several threads
         ZipListing first = OF.putIfAbsent(zip, made);
+        if (first == null) PACKS.increment();
         return first != null ? first : made;
     }
 
     /** Every entry whose name can start with {@code prefix} ("type/namespace/path/"), in zip order. */
     public Enumeration<ZipEntry> under(String prefix) {
+        ANSWERS.increment();
         String directory = directoryOf(prefix);
         return Collections.enumeration(directory == null ? List.of() : byDirectory.getOrDefault(directory, List.of()));
     }
 
     public Enumeration<ZipEntry> namespaceHeads() {
+        ANSWERS.increment();
         return Collections.enumeration(namespaceHeads);
     }
 

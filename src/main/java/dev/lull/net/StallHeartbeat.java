@@ -40,14 +40,19 @@ public final class StallHeartbeat {
         tickStart = System.nanoTime();
     }
 
+    /** the stopped server let go; the next one's first tick takes it up again (dev.lull.leaks) */
+    public static void stopped() {
+        server = null;
+    }
+
     /** server thread, tickServer RETURN */
     public static void tickEnd() {
         tickStart = 0;
     }
 
     private static synchronized void start(MinecraftServer s) {
-        if (timer != null) return;
         server = s;
+        if (timer != null) return;
         timer = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "Sleepium stall heartbeat");
             t.setDaemon(true);

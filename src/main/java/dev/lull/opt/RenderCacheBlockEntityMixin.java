@@ -32,7 +32,7 @@ public abstract class RenderCacheBlockEntityMixin {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void draw(BlockEntityRenderer r, BlockEntity be, float pt, PoseStack pose, MultiBufferSource buffers, int light, int overlay, Operation<Void> original) {
-        if (dev.lull.optsupport.ShaderPack.on()) {   // a shader pack: drawn live
+        if (dev.lull.optsupport.ShaderPack.cacheDrawsLive()) {   // a shader pack's shadow pass: drawn live
             original.call(r, be, pt, pose, buffers, light, overlay);
             return;
         }

@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.Unique;
  * interval bounds); compute sums only those, in the original order. The sum starts at +0.0 and can never become −0.0,
  * so leaving out ±0.0 terms changes no bit.
  */
-@Mixin(Beardifier.class)
+@Mixin(value = Beardifier.class, priority = dev.lull.optsupport.MixinTouch.WRAPPABLE)
 public abstract class WorldgenSkipBeardMixin implements dev.lull.optsupport.CellProof.ZeroOver {
     @Shadow @Final protected ObjectListIterator<Beardifier.Rigid> pieceIterator;
     @Shadow @Final protected ObjectListIterator<JigsawJunction> junctionIterator;

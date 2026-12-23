@@ -18,7 +18,7 @@ import org.objectweb.asm.tree.MethodNode;
  * Entity Model Features / Entity Texture Features on the render workers (1.20.1 Forge; notes/69). Both keep the
  * entity being drawn and its phase in statics (ETFState's stacks, its model-part depth and flags; EMFState's phase
  * flags; EMFManager's render counter) and fill caches while drawing: with both on the render thread only, Sleepium
- * kept every entity there next to them. With the classes in exactly the shape read here (EMF 3.3.12, ETF 7.2.x):
+ * kept every entity there next to them. With the classes in exactly the shape read here (EMF 3.3.12 or 3.3.15, ETF 7.2.x):
  * <ul>
  * <li>those fields are localized (ModLocals: a job's renderer set has its own; LocalizeTransformer rewrites every
  * access, in their classes and in the vanilla classes their mixins went into);</li>
@@ -73,6 +73,7 @@ public final class EmfAdapter {
     /** their mixin configs (MixinTouch's names): what autoInner may trust once the adapter is on */
     private static final Set<String> CONFIGS = Set.of("entity_model_features.mixins.json", "entity_texture_features.mixins.json");
 
+    private static boolean threadLocalLod;
     static String why = "not decided";
     public static final boolean ON = decide();
 
@@ -92,8 +93,9 @@ public final class EmfAdapter {
                 return false;
             }
             String ve = emf.getMods().get(0).getVersion().toString(), vt = etf.getMods().get(0).getVersion().toString();
-            if (!ve.equals("3.3.12") || !vt.startsWith("7.2.")) {
-                why = "EMF " + ve + " / ETF " + vt + " (adapted: EMF 3.3.12 with ETF 7.2.x)";
+            threadLocalLod = ve.equals("3.3.15") && vt.equals("7.2.8");
+            if (!threadLocalLod && !(ve.equals("3.3.12") && vt.startsWith("7.2."))) {
+                why = "EMF " + ve + " / ETF " + vt + " (adapted: 3.3.12 / 7.2.x or 3.3.15 / 7.2.8)";
                 return false;
             }
             Map<String, ClassNode> classes = new HashMap<>();
@@ -111,13 +113,20 @@ public final class EmfAdapter {
                 classes.put(c, cn);
             }
             for (String[] f : FIELDS) {
+                String descriptor = threadLocalLod && f[0].equals(EMF_LOD) ? "Ljava/lang/ThreadLocal;" : f[2];
                 boolean found = false;
                 for (FieldNode fn : classes.get(f[0]).fields)
-                    if (fn.name.equals(f[1]) && fn.desc.equals(f[2]) && ((fn.access & org.objectweb.asm.Opcodes.ACC_STATIC) != 0) == !f[3].equals("k")) found = true;
+                    if (fn.name.equals(f[1]) && fn.desc.equals(descriptor) && ((fn.access & org.objectweb.asm.Opcodes.ACC_STATIC) != 0) == !f[3].equals("k")) found = true;
                 if (!found) {
-                    why = "no field " + f[0] + "." + f[1] + " " + f[2];
+                    why = "no field " + f[0] + "." + f[1] + " " + descriptor;
                     return false;
                 }
+            }
+            if (threadLocalLod && !classes.get(EMF_LOD).methods.stream().anyMatch(m ->
+                    m.name.equals("setNullLodFrameSkipping") && m.desc.equals("()V")
+                            && java.lang.reflect.Modifier.isPublic(m.access) && java.lang.reflect.Modifier.isStatic(m.access))) {
+                why = "EMF LOD reset unavailable";
+                return false;
             }
             String rs = "L" + ETF_RENDER_STATE + ";";
             if (!has(classes.get(ETF_STATE), "mount", "(" + rs + ")V") || !has(classes.get(ETF_STATE), "unMount", "()V")
@@ -127,6 +136,7 @@ public final class EmfAdapter {
                 return false;
             }
             for (String[] f : FIELDS) {
+                if (threadLocalLod && f[0].equals(EMF_LOD)) continue;
                 boolean container = f[3].equals("c"), keep = f[3].equals("k");
                 if (!ModLocals.register(f[0], f[1], f[2], keep, keep, container)) {
                     why = "field kind not carried: " + f[1];
@@ -308,24 +318,31 @@ public final class EmfAdapter {
 
     // ------------------------------------------------------------------ the job's mount (ETF's dispatcher hook, on the worker)
 
-    private static MethodHandle forEntity, mount, stackVerify, unMount;
+    private static volatile MethodHandle forEntity;
+    private static MethodHandle mount, stackVerify, unMount, resetLod;
 
-    private static void handles() throws ReflectiveOperationException {
+    private static synchronized void handles() throws ReflectiveOperationException {
+        if (forEntity != null) return;
         ClassLoader cl = EmfAdapter.class.getClassLoader();
         Class<?> state = Class.forName(ETF_STATE.replace('/', '.'), true, cl);
         Class<?> rs = Class.forName(ETF_RENDER_STATE.replace('/', '.'), true, cl);
         Class<?> ent = Class.forName("traben.entity_texture_features.utils.ETFEntity", true, cl);
         MethodHandles.Lookup lk = MethodHandles.publicLookup();
-        forEntity = lk.findStatic(rs, "forEntity", MethodType.methodType(rs, ent)).asType(MethodType.methodType(Object.class, Object.class));
         mount = lk.findStatic(state, "mount", MethodType.methodType(void.class, rs)).asType(MethodType.methodType(void.class, Object.class));
         stackVerify = lk.findStatic(state, "stackVerify", MethodType.methodType(void.class, rs)).asType(MethodType.methodType(void.class, Object.class));
         unMount = lk.findStatic(state, "unMount", MethodType.methodType(void.class));
+        if (threadLocalLod) resetLod = lk.findStatic(Class.forName(EMF_LOD.replace('/', '.'), true, cl),
+                "setNullLodFrameSkipping", MethodType.methodType(void.class));
+        // Publish the complete set of handles to all render workers.
+        forEntity = lk.findStatic(rs, "forEntity", MethodType.methodType(rs, ent)).asType(MethodType.methodType(Object.class, Object.class));
     }
 
     /** In a job, before the renderer: the entity's ETF state mounted on the job's stack; null when ETF has none for it. */
     public static Object mount(net.minecraft.world.entity.Entity e) {
         try {
             if (forEntity == null) handles();
+            // EMF 3.3.15 owns the ThreadLocal. A pooled worker can draw several entities successively.
+            if (resetLod != null) resetLod.invokeExact();
             Object st = (Object) forEntity.invokeExact((Object) e);
             if (st != null) mount.invokeExact(st);
             return st;
@@ -339,8 +356,12 @@ public final class EmfAdapter {
     /** After the renderer (also when it threw): as ETF's hook at the dispatcher's return. */
     public static void unmount(Object st) {
         try {
-            stackVerify.invokeExact(st);
-            unMount.invokeExact();
+            try {
+                stackVerify.invokeExact(st);
+                unMount.invokeExact();
+            } finally {
+                if (resetLod != null) resetLod.invokeExact();
+            }
         } catch (RuntimeException | Error x) {
             throw x;
         } catch (Throwable x) {

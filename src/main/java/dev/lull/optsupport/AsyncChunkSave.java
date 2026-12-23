@@ -55,6 +55,9 @@ public final class AsyncChunkSave {
     private static final ThreadLocal<List<Object[]>> COLLECTING = new ThreadLocal<>();
     /** per thread: the palette jobs of the chunk tag just written (ChunkMap.save: write, then storage write) */
     private static final ThreadLocal<List<Object[]>> LAST_PENDING = new ThreadLocal<>();
+    /** per thread: the chunk of LAST_PENDING, marked unsaved again when its deferred save fails (vanilla leaves a chunk whose save threw unsaved) */
+    private static final ThreadLocal<ChunkAccess> LAST_CHUNK = new ThreadLocal<>();
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     /** per position: completes once that position's latest deferred save has been handed to the IOWorker */
     private static final ConcurrentHashMap<Long, CompletableFuture<Void>> STORED = new ConcurrentHashMap<>();
 
@@ -78,6 +81,7 @@ public final class AsyncChunkSave {
     /** ChunkMap.save's ChunkSerializer.write, main thread. */
     public static CompoundTag write(ChunkStorage storage, net.minecraft.server.level.ServerLevel level, ChunkAccess chunk) {
         LAST_PENDING.remove();
+        LAST_CHUNK.remove();
         if (!shouldDefer(storage, chunk)) {
             vanilla.incrementAndGet();
             return net.minecraft.world.level.chunk.storage.ChunkSerializer.write(level, chunk);
@@ -87,6 +91,7 @@ public final class AsyncChunkSave {
         try {
             CompoundTag tag = net.minecraft.world.level.chunk.storage.ChunkSerializer.write(level, chunk);
             LAST_PENDING.set(list);
+            LAST_CHUNK.set(chunk);
             return tag;
         } finally {
             COLLECTING.remove();
@@ -107,7 +112,9 @@ public final class AsyncChunkSave {
     /** ChunkMap.save's storage write, main thread (1.20.1: ChunkStorage.write returns nothing, IOWorker's future is dropped). */
     public static void store(ChunkStorage storage, ChunkPos pos, CompoundTag tag) {
         List<Object[]> jobs = LAST_PENDING.get();
+        ChunkAccess chunk = LAST_CHUNK.get();
         LAST_PENDING.remove();
+        LAST_CHUNK.remove();
         if (jobs == null || jobs.isEmpty()) {
             storage.write(pos, tag);
             return;
@@ -121,7 +128,10 @@ public final class AsyncChunkSave {
         STORED.put(key, stored);
         stored.whenComplete((v, t) -> {
             STORED.remove(key, stored);
-            if (t != null) System.out.println("[sleep/opt] async chunk save of " + pos + " failed: " + t);   // vanilla logs a failed save too
+            if (t != null) {
+                LOGGER.error("Failed to save chunk {} asynchronously, it stays unsaved and is saved again", pos, t);
+                if (chunk != null) chunk.setUnsaved(true);   // (ChunkAccess.unsaved is volatile)
+            }
         });
     }
 

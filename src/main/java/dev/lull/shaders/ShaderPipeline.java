@@ -509,7 +509,7 @@ public final class ShaderPipeline {
             deferredDone = true;
             targets.copyDepth(targets.depthTex1);
             for (CompositeProgram cp : deferred) runPass(cp, "deferred", false);
-            if (dev.lull.DrawStats.ON) dev.lull.DrawStats.section("translucent");
+            if (dev.lull.Probes.DRAW_ON) dev.lull.Probes.section("translucent");
             afterPasses();
             bindTextures("gbuffers");
             bindGbuffers(BUFFER0);
@@ -547,7 +547,7 @@ public final class ShaderPipeline {
         if (finalPass != null && finalPass.id != 0) runPass(finalPass, "composite", true);
         else blitToMain();
         restoreVanillaState();
-        if (dev.lull.DrawStats.ON) dev.lull.DrawStats.section("(after passes)");
+        if (dev.lull.Probes.DRAW_ON) dev.lull.Probes.section("(after passes)");
     }
 
     /** -Dsleep.shaders.show=gbuffers|<pass> (+ showBuffer=N): colortex N as it is after that point, on the screen */
@@ -571,7 +571,7 @@ public final class ShaderPipeline {
     }
 
     private void runPass(CompositeProgram cp, String stage, boolean isFinal) {
-        if (dev.lull.DrawStats.ON) dev.lull.DrawStats.section("pass/" + cp.program.name);   // GPU time per pass (string only with drawStats)
+        if (dev.lull.Probes.DRAW_ON) dev.lull.Probes.section("pass/" + cp.program.name);   // GPU time per pass (string only with drawStats)
         for (int i = 0; i < RenderTargets.COLOR_TEX; i++) if (cp.wantsMipmap[i]) targets.generateMipmap(i);
         bindTextures(stage, cp.wantsMipmap);
         int[] db = cp.program.drawBuffers;

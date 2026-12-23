@@ -690,15 +690,15 @@ public final class ChunkMultiDraw {
      */
     public static boolean draw(RenderType layer, Iterable<?> visible, double x, double y, double z,
             net.minecraft.client.renderer.ShaderInstance shader) {
-        if (dev.lull.DrawStats.ON) {
-            dev.lull.DrawStats.phaseBegin(4);
+        if (dev.lull.Probes.DRAW_ON) {
+            dev.lull.Probes.phaseBegin(4);
             // the camera's layers as their own sections (GPU time, pipeline statistics per layer)
-            if (!allFaces) dev.lull.DrawStats.section(layer == RenderType.solid() ? "terrain/solid" : layer == RenderType.cutoutMipped() ? "terrain/cutout_mipped" : "terrain/cutout");
+            if (!allFaces) dev.lull.Probes.section(layer == RenderType.solid() ? "terrain/solid" : layer == RenderType.cutoutMipped() ? "terrain/cutout_mipped" : "terrain/cutout");
         }
         try {
             return draw0(layer, visible, x, y, z, shader);
         } finally {
-            if (dev.lull.DrawStats.ON) dev.lull.DrawStats.phaseEnd(4);
+            if (dev.lull.Probes.DRAW_ON) dev.lull.Probes.phaseEnd(4);
         }
     }
 
@@ -1268,7 +1268,7 @@ public final class ChunkMultiDraw {
                 // a shaderpack's vertex prologue reads the quad's other vertices from the arena
                 if (shaderPipeline()) GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 9, a.vbo);
                 if (sb && phase <= 0 && windowed()) {
-                    if (dev.lull.DrawStats.ON) dev.lull.DrawStats.phaseBegin(3);
+                    if (dev.lull.Probes.DRAW_ON) dev.lull.Probes.phaseBegin(3);
                     long tD = System.nanoTime();
                     for (int w0 = 0; w0 < a.n; w0 += MAX_DRAWS) {
                         int wn = Math.min(MAX_DRAWS, a.n - w0);
@@ -1279,7 +1279,7 @@ public final class ChunkMultiDraw {
                         windowDraws++;
                     }
                     drawNanos += System.nanoTime() - tD;
-                    if (dev.lull.DrawStats.ON) dev.lull.DrawStats.phaseEnd(3);
+                    if (dev.lull.Probes.DRAW_ON) dev.lull.Probes.phaseEnd(3);
                     multiDraws++;
                     if (!keep) {
                         a.n = 0;
@@ -1288,7 +1288,7 @@ public final class ChunkMultiDraw {
                     continue;
                 }
                 GL30C.glBindBufferRange(target, UBO_BINDING, buf, a.uboOffset, sb ? 16L * a.n : 16L * MAX_DRAWS);
-                if (dev.lull.DrawStats.ON) dev.lull.DrawStats.phaseBegin(3);
+                if (dev.lull.Probes.DRAW_ON) dev.lull.Probes.phaseBegin(3);
                 if (phase > 0)   // the layer's commands, those this phase does not draw with no instance (the order kept)
                     OcclusionCull.draw(phase, LISTED.indexOf(a), seq.type().asGLType, a.n, (int) (a.cmdOffset / 20));
                 else if (indirect) {
@@ -1297,7 +1297,7 @@ public final class ChunkMultiDraw {
                     drawNanos += System.nanoTime() - tD;
                     if (IndirectDiag.ON) IndirectDiag.after("chunks", seq.type().asGLType, cmdBase + a.cmdOffset, a.n, 20);
                 } else GL32C.nglMultiDrawElementsBaseVertex(GL15C.GL_TRIANGLES, a.counts, seq.type().asGLType, a.indices, a.n, a.bases);
-                if (dev.lull.DrawStats.ON) dev.lull.DrawStats.phaseEnd(3);
+                if (dev.lull.Probes.DRAW_ON) dev.lull.Probes.phaseEnd(3);
                 multiDraws++;
                 if (!keep) {
                     a.n = 0;

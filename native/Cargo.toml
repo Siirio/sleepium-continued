@@ -1,0 +1,19 @@
+[package]
+name = "sleepium_native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# zlib in Rust (Zlib license), no C compiler needed; "c-allocator" uses the statically linked C runtime's
+zlib-rs = { version = "0.6.9", default-features = false, features = ["std", "c-allocator"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+# every JNI entry and every job catches its panics, which needs unwinding
+panic = "unwind"

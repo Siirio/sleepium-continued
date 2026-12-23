@@ -11,6 +11,7 @@ import java.lang.invoke.MethodHandles;
 public final class ShaderPack {
     /** the shader mod's IrisApi.isShaderPackInUse, or null without one; asked directly, so no renderer is needed */
     private static final MethodHandle IN_USE = irisApi("isShaderPackInUse");
+    private static final boolean SHADER_MOD = IN_USE != null;
     private static final MethodHandle SHADOW_PASS = irisApi("isRenderingShadowPass");
 
     private ShaderPack() {}
@@ -26,8 +27,9 @@ public final class ShaderPack {
     }
 
     public static boolean on() {
-        // the second: Sleepium's own pack loader, which runs only when no shader mod is installed
-        return shaderModDraws() || dev.lull.shaders.ShaderPipeline.active;
+        // one owner decides: the shader mod's answer where a shader mod is installed (the same question Embium asks), and
+        // only without one Sleepium's own pack loader (which never runs beside a shader mod)
+        return SHADER_MOD ? shaderModDraws() : dev.lull.shaders.ShaderPipeline.active;
     }
 
     private static boolean shaderModDraws() {
@@ -37,6 +39,18 @@ public final class ShaderPack {
     /** whether the shader mod is drawing its shadow map now; true only on the render thread */
     public static boolean shadowPass() {
         return RenderSystem.isOnRenderThread() && ask(SHADOW_PASS);
+    }
+
+    /**
+     * the render cache draws live instead: in the shadow pass (the shadow skips parts of an entity - banner patterns,
+     * glint, map, sign text - so what is recorded there is not the entity; and a recording of the main pass would add
+     * those parts to the shadow), and off the render thread with a pack (its entity, block entity and item ids are
+     * render-thread state). Everywhere else with a pack the cache records and replays with the ids kept per run of
+     * vertices (VertexTags) and the vertices written through the pack's extended buffer (the per-vertex replay).
+     */
+    public static boolean cacheDrawsLive() {
+        if (!(SHADER_MOD ? shaderModDraws() : dev.lull.shaders.ShaderPipeline.active)) return false;
+        return !RenderSystem.isOnRenderThread() || ask(SHADOW_PASS);
     }
 
     private static boolean ask(MethodHandle question) {

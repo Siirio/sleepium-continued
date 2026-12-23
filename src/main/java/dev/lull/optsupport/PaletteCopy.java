@@ -24,8 +24,10 @@ import net.minecraft.world.level.chunk.SingleValuePalette;
  * at word w the entries w * valuesPerLong ... packed low to high as SimpleBitStorage.set puts them (bits outside the
  * written slots kept). A new id outside the storage's range (vanilla's set throws) or an exception from a palette
  * writes the entries before it first, then the same call throws / vanilla's loop goes on, as vanilla would have.
- * Only for vanilla classes (old storage Simple / Zero with at most 8 bits, new storage Simple of the same size and not
+ * Only for known classes (old storage Simple / Zero with at most 8 bits, new storage Simple of the same size and not
  * the old one, palettes Single / Linear / HashMap -> Linear / HashMap / Global); anything else runs vanilla's loop.
+ * Radium / Lithium replaces HashMapPalette by its LithiumHashPalette in the section strategies: the same contract
+ * (valueFor a pure read, idFor changes it only when it adds), so it is taken on both sides as HashMapPalette is.
  *
  * <p>-Dlab.featcpu.verify=true: before the copy the new palette and storage are copied, vanilla's loop is replayed on
  * the copies afterwards, and the raw words and palette entries must be equal.
@@ -38,7 +40,8 @@ public final class PaletteCopy {
     private PaletteCopy() {}
 
     private static boolean vanillaPalette(Class<?> c, boolean source) {
-        return c == LinearPalette.class || c == HashMapPalette.class || (source ? c == SingleValuePalette.class : c == GlobalPalette.class);
+        return c == LinearPalette.class || c == HashMapPalette.class || (source ? c == SingleValuePalette.class : c == GlobalPalette.class)
+                || c.getName().equals("me.jellysquid.mods.lithium.common.world.chunk.LithiumHashPalette");
     }
 
     /** the copy done (true), or not taken (false: the caller runs vanilla's loop) */

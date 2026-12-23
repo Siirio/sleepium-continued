@@ -15,14 +15,58 @@ base {
     archivesName = mod_id
 }
 
+// the measurement and test tools (release-exclude.txt) stay out of the release jar; -Pdiag keeps them all, in a jar of
+// its own name. Dev runs and the checks use the source sets and always have them.
+def diag = project.hasProperty('diag')
+def leftOut = file('release-exclude.txt').readLines()*.trim().findAll { it && !it.startsWith('#') }
+def isLeftOut = { String path -> leftOut.any { it.endsWith('/') ? path.startsWith(it) : it.endsWith('*') ? path.startsWith(it[0..-2]) : path == it } }
+def filteredConfigs = layout.buildDirectory.dir('generated/release-mixins')
+
+// the mixin configs without the mixins the release jar leaves out
+var releaseMixinConfigs = tasks.register('releaseMixinConfigs') {
+    inputs.file 'release-exclude.txt'
+    inputs.files fileTree('src/main/resources') { include '*.mixins.json' }
+    outputs.dir filteredConfigs
+    doLast {
+        def out = filteredConfigs.get().asFile
+        out.deleteDir()
+        out.mkdirs()
+        fileTree('src/main/resources') { include '*.mixins.json' }.each { File config ->
+            if (leftOut.contains(config.name)) return
+            def json = new groovy.json.JsonSlurper().parse(config, 'UTF-8')
+            def folder = json['package'].replace('.', '/')
+            boolean changed = false
+            ['mixins', 'client', 'server'].each { side ->
+                if (!json[side]) return
+                def kept = json[side].findAll { !isLeftOut("${folder}/${it.replace('.', '/')}".toString()) }
+                changed |= kept.size() != json[side].size()
+                json[side] = kept
+            }
+            if (changed) new File(out, config.name).setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)), 'UTF-8')
+        }
+    }
+}
+
 // the jar names the Minecraft version and the loader it is for: sleepium-1.1.0+mc1.20.1-forge.jar
 tasks.named('jar', Jar).configure {
     archiveVersion = "${mod_version}+mc${minecraft_version}-forge"
     // the license texts and notices travel inside the jar (the MIT, ISC and LGPL-2.1 ones are in META-INF/licenses)
     from('LICENSE', 'COPYING', 'NOTICE.md')
+    inputs.file 'release-exclude.txt'
+    if (diag) {
+        archiveClassifier = 'diag'
+    } else {
+        dependsOn releaseMixinConfigs
+        def filtered = filteredConfigs.get().asFile
+        exclude leftOut.collectMany { it.endsWith('/') ? [it + '**'] : it.endsWith('*') ? [it + '.class'] : it.endsWith('.json') ? [it] : [it + '.class', it + '$*.class'] }
+        // the filtered config replaces the source one
+        exclude { entry -> entry.name.endsWith('.mixins.json') && !entry.file.toPath().startsWith(filtered.toPath()) && new File(filtered, entry.name).exists() }
+        from(filtered)
+    }
     // Forge reads the mixin configs from the manifest (1.21.1: [[mixins]] in neoforge.mods.toml); veil comes back with its
     // port (port-pending.txt)
-    manifest.attributes('MixinConfigs': "sleepium.mixins.json,sleepium-opt.mixins.json,sleepium-foreign-test.mixins.json,sleepium-encrypt-test.mixins.json,sleepium-latency-test.mixins.json,sleepium-offthread-test.mixins.json,sleepium-poseleak-test.mixins.json,sleepium-stimulate-test.mixins.json,sleepium-modlike-test.mixins.json,sleepium-ticksplit-test.mixins.json,sleepium-geo.mixins.json,sleepium-shaders.mixins.json,sleepium-catnip.mixins.json,sleepium-flywheel.mixins.json,sleepium-emf.mixins.json,sleepium-flow.mixins.json,sleepium-compat.mixins.json")
+    manifest.attributes('MixinConfigs': "sleepium.mixins.json,sleepium-opt.mixins.json,sleepium-foreign-test.mixins.json,sleepium-encrypt-test.mixins.json,sleepium-latency-test.mixins.json,sleepium-offthread-test.mixins.json,sleepium-poseleak-test.mixins.json,sleepium-stimulate-test.mixins.json,sleepium-modlike-test.mixins.json,sleepium-ticksplit-test.mixins.json,sleepium-startup.mixins.json,sleepium-geo.mixins.json,sleepium-shaders.mixins.json,sleepium-catnip.mixins.json,sleepium-flywheel.mixins.json,sleepium-emf.mixins.json,sleepium-flow.mixins.json,sleepium-compat.mixins.json,sleepium-ferritecore.mixins.json,sleepium-leaks.mixins.json,sleepium-native.mixins.json,sleepium-native-blend.mixins.json,sleepium-native-zlib.mixins.json"
+            .split(',').findAll { diag || !leftOut.contains(it) }.join(','))
 }
 
 // the test scenes (data/sleep/functions: lag_*, client_*): loaded by the dev runs and the tools, not in the jar
@@ -34,14 +78,62 @@ tasks.named('classes') { dependsOn 'processScenesResources' }
 // checks of plain Java logic, no game and no test library: `gradlew unit`
 sourceSets {
     unit {
-        compileClasspath += sourceSets.main.output
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
     }
 }
-tasks.register('unit', JavaExec) {
-    classpath = sourceSets.unit.runtimeClasspath
-    mainClass = 'dev.lull.unit.Checks'
+// main's compile classpath carries slf4j 1.8, too old for its own log4j binding: the checks load a 2.x first
+configurations { unitLogging }
+def bundledRadium = file('libs/bundled/sleepium/bundled/radium/0.15.0/radium-0.15.0.jar')
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = file('libs/bundled') } }
+        filter { includeGroup 'sleepium.bundled' }
+    }
 }
+
+dependencies { unitLogging 'org.slf4j:slf4j-api:2.0.9' }
+tasks.register('unitBench', JavaExec) {
+    classpath = configurations.unitLogging + sourceSets.unit.runtimeClasspath
+    mainClass = 'dev.lull.unit.AmbientBench'
+}
+
+// only the wave 1 checks (scene guard, platform gate): `gradlew --offline unitWave1`
+tasks.register('unitWave1', JavaExec) {
+    classpath = configurations.unitLogging + sourceSets.unit.runtimeClasspath
+    mainClass = 'dev.lull.unit.Wave1Checks'
+}
+
+// the native layer's exactness harness: the Rust kernels against vanilla's classes and Embium's Java walk, bit for bit.
+// `gradlew --offline nativeExact`; with -PwriteVectors it rewrites native/selftest/vectors.bin (then rebuild the library)
+tasks.register('nativeExact', JavaExec) {
+    classpath = configurations.unitLogging + sourceSets.unit.runtimeClasspath
+    mainClass = 'dev.lull.nat.NativeExactness'
+    systemProperty 'sleepium.vectors', file('native/selftest/vectors.bin').absolutePath
+    if (project.hasProperty('writeVectors')) args 'write'
+    ['exact.noises', 'exact.blends', 'exact.walks', 'exact.seed', 'exact.datapack', 'exact.allowReject'].each { key ->
+        if (project.hasProperty(key)) systemProperty key, project.property(key)
+    }
+    jvmArgs '--add-opens=java.base/java.lang.invoke=ALL-UNNAMED'
+}
+
+tasks.register('unit', JavaExec) {
+    classpath = configurations.unitLogging + sourceSets.unit.runtimeClasspath
+    mainClass = 'dev.lull.unit.Checks'
+    // Forge's mod jar file system (StartupChecks reads one) opens JDK internals, as the game's launcher allows it to
+    jvmArgs '--add-opens=java.base/java.lang.invoke=ALL-UNNAMED'
+}
+
+// the release jar must not name a class it leaves out (that would be a NoClassDefFoundError in the player's game)
+tasks.register('releaseCheck', JavaExec) {
+    onlyIf { !diag }
+    dependsOn 'reobfJar', 'unitClasses'
+    classpath = configurations.unitLogging + sourceSets.unit.runtimeClasspath
+    mainClass = 'dev.lull.unit.ReleaseJarCheck'
+    args layout.buildDirectory.file("libs/${mod_id}-${mod_version}+mc${minecraft_version}-forge.jar").get().asFile,
+            sourceSets.main.java.classesDirectory.get().asFile
+}
+tasks.named('check') { dependsOn 'releaseCheck' }
 
 // the 1.21.1 engine's files not ported yet stay out of the compile (port-pending.txt, notes/54)
 sourceSets.main.java {
@@ -108,6 +200,7 @@ mixin {
     config "sleepium-stimulate-test.mixins.json"
     config "sleepium-modlike-test.mixins.json"
     config "sleepium-ticksplit-test.mixins.json"
+    config "sleepium-startup.mixins.json"
     config "sleepium-geo.mixins.json"
     config "sleepium-shaders.mixins.json"
     config "sleepium-catnip.mixins.json"
@@ -115,6 +208,11 @@ mixin {
     config "sleepium-emf.mixins.json"
     config "sleepium-flow.mixins.json"
     config "sleepium-compat.mixins.json"
+    config "sleepium-ferritecore.mixins.json"
+    config "sleepium-leaks.mixins.json"
+    config "sleepium-native.mixins.json"
+    config "sleepium-native-blend.mixins.json"
+    config "sleepium-native-zlib.mixins.json"
 }
 
 dependencies {
@@ -128,6 +226,11 @@ dependencies {
     // MixinExtras (WrapOperation, WrapMethod...): bundled, Forge 1.20.1 does not ship it
     compileOnly(annotationProcessor('io.github.llamalad7:mixinextras-common:0.4.1'))
     implementation(jarJar('io.github.llamalad7:mixinextras-forge:0.4.1'))
+    // Radium (LGPL-3.0, NOTICE.md) travels unchanged inside the jar, so it need not be installed. The jar is not in the
+    // repository: put it where bundledRadium points. Forge runs only the newest "radium" when the player also has one.
+    if (bundledRadium.exists()) {
+        jarJar('sleepium.bundled:radium') { version { strictly '[0.15.0,0.16)'; prefer '0.15.0' } }
+    }
     compileOnly "software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckolib_version}"
     // mclib: GeckoLib 4.8.4's Molang tree (it ships the jar inside, jar-in-jar), for MolangJit
     compileOnly 'com.eliotlash.mclib:mclib:20'
@@ -162,6 +265,44 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
     into 'build/generated/sources/modMetadata'
 }
 sourceSets.main.resources.srcDir generateModMetadata
+
+// the Rust library (native/), packed where dev.lull.nat.NativeLoader reads it; there is no Java path: the game stops without it
+var cargoBuild = tasks.register('cargoBuild', Exec) {
+    onlyIf { System.getProperty('os.name').startsWith('Windows') }
+    workingDir = file('native')
+    commandLine 'cargo', 'build', '--release', '--offline', '--locked', '--target', 'x86_64-pc-windows-msvc'
+    inputs.files('native/Cargo.toml', 'native/Cargo.lock', 'native/.cargo/config.toml')
+    inputs.dir('native/src')
+    inputs.dir('native/selftest')
+    outputs.file('native/target/x86_64-pc-windows-msvc/release/sleepium_native.dll')
+}
+// the macOS libraries are cross-built with zig as the linker (cargo install cargo-zigbuild; -Psleepium.zig=<zig.exe>)
+def zig = providers.gradleProperty('sleepium.zig').getOrElse("${System.getProperty('user.home')}/tools/zig/zig-x86_64-windows-0.17.1/zig.exe")
+def macTargets = ['aarch64-apple-darwin': 'macos-aarch64', 'x86_64-apple-darwin': 'macos-x86_64']
+var cargoBuildMac = tasks.register('cargoBuildMac', Exec) {
+    onlyIf { System.getProperty('os.name').startsWith('Windows') }
+    workingDir = file('native')
+    environment 'CARGO_ZIGBUILD_ZIG_PATH', zig
+    commandLine(['cargo', 'zigbuild', '--release', '--offline', '--locked'] + macTargets.keySet().collectMany { ['--target', it] })
+    inputs.files('native/Cargo.toml', 'native/Cargo.lock', 'native/.cargo/config.toml')
+    inputs.dir('native/src')
+    inputs.dir('native/selftest')
+    macTargets.keySet().each { outputs.file("native/target/${it}/release/libsleepium_native.dylib") }
+}
+var packNatives = tasks.register('packNatives', Sync) {
+    dependsOn cargoBuildMac
+    from(cargoBuild) { into 'natives/windows-x86_64' }
+    macTargets.each { target, dir -> from("native/target/${target}/release/libsleepium_native.dylib") { into "natives/${dir}" } }
+    into layout.buildDirectory.dir('generated/sources/natives')
+    // the loader compares the library with the SHA-256 recorded here, so a damaged or swapped jar stops the game
+    doLast {
+        layout.buildDirectory.dir('generated/sources/natives/natives').get().asFile.eachFileRecurse(groovy.io.FileType.FILES) { lib ->
+            if (lib.name.endsWith('.dll') || lib.name.endsWith('.dylib'))
+                new File(lib.parentFile, lib.name + '.sha256').text = java.security.MessageDigest.getInstance('SHA-256').digest(lib.bytes).encodeHex().toString()
+        }
+    }
+}
+sourceSets.main.resources.srcDir packNatives
 
 // Names (dev.lull.Names): the official -> SRG member table, gzipped into the jar, for the engine's own bytecode work
 var packNames = tasks.register('packNames') {

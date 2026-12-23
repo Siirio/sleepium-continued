@@ -193,14 +193,14 @@ public final class UploadRing {
             if (swapFenced) swapFenced = false;   // (made before the last swap)
             else makeFrameFence();
             if (!limiting) watchQueue();
-            if (QUEUE_LOG && dev.lull.ClientMeter.measuring()) {   // the queue: frames sent whose fence is not done (looks without the flush bit)
+            if (QUEUE_LOG && dev.lull.Probes.measuring()) {   // the queue: frames sent whose fence is not done (looks without the flush bit)
                 int d = 0;
                 for (int b = 1; b < 16 && b <= frameNo; b++) {
                     long fb = FRAME_FENCES[(frameNo - b) & 15];
                     if (fb == 0 || done(fb)) break;
                     d++;
                 }
-                int fi = dev.lull.ClientMeter.frameIndex();
+                int fi = dev.lull.Probes.frameIndex();
                 if (fi >= 0 && fi < DEPTH.length) DEPTH[fi] = (byte) d;
             }
             int k = fifDeep ? DEEP_K : FIF;

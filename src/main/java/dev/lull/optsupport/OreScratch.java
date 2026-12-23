@@ -66,17 +66,17 @@ public final class OreScratch implements Function<BlockPos, BlockState> {
             long j = SectionPos.asLong(pos);
             LevelChunkSection last = this.lastSection;
             if (last != null && this.lastSectionKey == j) {
-                if (OreScan.VERIFY) OreScan.checkSection(last, vanillaSection(pos));
+                if (OreScan.VERIFY) OreScan.checkSection(last, vanillaSection(pos, SectionPos.asLong(pos)));
                 return last;
             }
+            return vanillaSection(pos, j);
         }
-        return vanillaSection(pos);
+        return vanillaSection(pos, SectionPos.asLong(pos));
     }
 
-    private LevelChunkSection vanillaSection(BlockPos pos) {
+    private LevelChunkSection vanillaSection(BlockPos pos, long j) {
         int i = this.level.getSectionIndex(pos.getY());
         if (i >= 0 && i < this.level.getSectionsCount()) {
-            long j = SectionPos.asLong(pos);
             if (this.lastSection == null || this.lastSectionKey != j) {
                 this.lastSection = acquired(j, i, pos);
                 this.lastSectionKey = j;

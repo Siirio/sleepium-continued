@@ -238,7 +238,8 @@ public abstract class ChunkIoWorkerMixin implements dev.lull.optsupport.ChunkIoW
 
     @Unique
     private void sleep$write(List<ChunkPos> pos, List<ChunkIo.Entry> entries) {
-        long t0 = dev.lull.IoScout.ON ? System.nanoTime() : 0;
+        dev.lull.Probes.IoBatch io = dev.lull.Probes.io;
+        long t0 = io != null ? System.nanoTime() : 0;
         int n = pos.size();
         // region by region, in the queue's order of their first chunk
         Map<Long, List<Integer>> byRegion = new java.util.LinkedHashMap<>();
@@ -294,7 +295,7 @@ public abstract class ChunkIoWorkerMixin implements dev.lull.optsupport.ChunkIoW
             }
         }
         if (dev.lull.optsupport.ChunkIoWriter.CADENCE_MS > 0) sleep$uncommitted = true;
-        if (dev.lull.IoScout.ON) dev.lull.IoScout.batch(this.sleep$type, n, System.nanoTime() - t0, this.pendingWrites.size());
+        if (io != null) io.batch(this.sleep$type, n, System.nanoTime() - t0, this.pendingWrites.size());
     }
 
     /** every encode's result in the mailbox before vanilla queues the SHUTDOWN task (the writer runs ahead of it) */

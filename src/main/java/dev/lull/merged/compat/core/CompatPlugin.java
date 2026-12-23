@@ -81,7 +81,15 @@ public class CompatPlugin implements IMixinConfigPlugin {
       Map.entry("sophisticatedbackpacks", "sophisticatedbackpacks"),
       Map.entry("netherexp", "netherexp"),
       Map.entry("lionfishapi", "lionfishapi"),
-      Map.entry("chimes", "chimes")
+      Map.entry("chimes", "chimes"),
+      Map.entry("audioyt", "audioyt_1_20_1"),
+      Map.entry("trials", "trials"),
+      Map.entry("farmandcharm", "farm_and_charm"),
+      Map.entry("libraryferret", "libraryferret"),
+      Map.entry("tomsstorage", "toms_storage"),
+      Map.entry("primal", "primal"),
+      Map.entry("nostructureoverlap", "nostructureoverlap"),
+      Map.entry("blockfactorybosses", "block_factorys_bosses")
    );
    private static final Map<String, Integer> GROUP_MIN_MAJOR = Map.ofEntries(
       
@@ -127,7 +135,13 @@ public class CompatPlugin implements IMixinConfigPlugin {
       Map.entry("sophisticatedbackpacks", "3.26.22.2264"),
       Map.entry("netherexp", "2.3.5"),
       Map.entry("lionfishapi", "3.0"),
-      Map.entry("chimes", "2.1.1")
+      Map.entry("chimes", "2.1.1"),
+      Map.entry("audioyt", "1.0.1"),
+      Map.entry("trials", "2.3.3"),
+      Map.entry("farmandcharm", "1.0.14"),
+      Map.entry("libraryferret", "4.0.0"),
+      Map.entry("primal", "1.1.6"),
+      Map.entry("nostructureoverlap", "1.0")
    );
    private static final Map<String, String[]> MIXIN_MIN_VERSION = Map.ofEntries(
       Map.entry("fwa.MixinFwaAnimationsLookup", new String[]{"fwa", "1.3.8"})

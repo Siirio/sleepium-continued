@@ -38,11 +38,11 @@ public abstract class ParallelEntitiesMixin {
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V", ordinal = 0))
     private void sleep$drain(CallbackInfo ci) {
         // -Dsleep.drawStats: the entity loop ("entities"), the drain of its queue, and what follows until block entities
-        if (dev.lull.DrawStats.ON) dev.lull.DrawStats.section("entities/drain");
+        if (dev.lull.Probes.DRAW_ON) dev.lull.Probes.section("entities/drain");
         boolean prof = dev.lull.optsupport.FrameProfile.ON && dev.lull.optsupport.FrameThread.drawingHere();
         if (prof) dev.lull.optsupport.FrameProfile.INSTANCE.push("drain");
         ParallelRender.drain((LevelRenderer) (Object) this);
         if (prof) dev.lull.optsupport.FrameProfile.INSTANCE.pop();
-        if (dev.lull.DrawStats.ON) dev.lull.DrawStats.section("entities/after");
+        if (dev.lull.Probes.DRAW_ON) dev.lull.Probes.section("entities/after");
     }
 }

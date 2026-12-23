@@ -24,9 +24,11 @@ import net.minecraft.world.phys.AABB;
 public final class SectionIndex {
     static final int E = 4, CELL = 4, N = (16 + 2 * E) / CELL;   // 6 cells per axis
     // scratch bitsets by nesting depth (a consumer may run another query): indices are used by their owner thread only
-    private static long[][] pool = new long[8][];
-    private static int depth;
+    private long[][] pool = new long[1][];
+    private int depth;
+    private int[][] records = new int[0][];
 
+    private final Class<?> baseClass;
     private final int ox, oy, oz;
     private int words;
     private long[] bits = new long[0];
@@ -36,12 +38,19 @@ public final class SectionIndex {
     public static long rebuilds, updates, queries;
 
     public SectionIndex(long sectionKey) {
+        this(sectionKey, null);
+    }
+
+    public SectionIndex(long sectionKey, Class<?> baseClass) {
+        this.baseClass = baseClass;
         ox = SectionPos.sectionToBlockCoord(SectionPos.x(sectionKey)) - E;
         oy = SectionPos.sectionToBlockCoord(SectionPos.y(sectionKey)) - E;
         oz = SectionPos.sectionToBlockCoord(SectionPos.z(sectionKey)) - E;
     }
 
     public void markDirty() {
+        // A section can drop below the index threshold and never rebuild.
+        if (!dirty && Thread.currentThread() == owner) recs.clear();
         dirty = true;
     }
 
@@ -73,10 +82,14 @@ public final class SectionIndex {
         int need = N * N * N * words;
         if (bits.length < need) bits = new long[need];
         else java.util.Arrays.fill(bits, 0, need, 0L);
-        recs.clear();
+        if (!recs.isEmpty()) recs.clear();
+        // Reuse positions only. Every field is rewritten before publishing the new identity map.
+        if (records.length < n) records = java.util.Arrays.copyOf(records, Math.max(n, records.length * 2));
+        else if (n < records.length / 4) records = java.util.Arrays.copyOf(records, n);
         for (int i = 0; i < n; i++) {
             EntityAccess e = list.get(i);
-            int[] r = new int[7];
+            int[] r = records[i];
+            if (r == null) records[i] = r = new int[7];
             r[0] = i;
             fill(e.getBoundingBox(), r);
             apply(r, true);
@@ -90,7 +103,11 @@ public final class SectionIndex {
     public void update(Object entity, AABB bb) {
         if (dirty) return;
         int[] r = recs.get(entity);
-        if (r == null) { dirty = true; return; }
+        if (r == null) {
+            // A different class moving in the same section cannot invalidate a typed list.
+            if (baseClass == null || baseClass.isInstance(entity)) markDirty();
+            return;
+        }
         int x1 = cell(bb.minX, ox), x2 = cell(bb.maxX, ox), y1 = cell(bb.minY, oy), y2 = cell(bb.maxY, oy), z1 = cell(bb.minZ, oz), z2 = cell(bb.maxZ, oz);
         if (x1 == r[1] && x2 == r[2] && y1 == r[3] && y2 == r[4] && z1 == r[5] && z2 == r[6]) return;
         apply(r, false);
@@ -126,15 +143,18 @@ public final class SectionIndex {
     private <T extends EntityAccess> AbortableIterationConsumer.Continuation scan(List<T> list, AABB bounds,
                                                                                 net.minecraft.world.level.entity.EntityTypeTest test, AbortableIterationConsumer consumer,
                                                                                 long[] acc, int x1, int x2, int y1, int y2, int z1, int z2) {
-        java.util.Arrays.fill(acc, 0, words, 0L);
+        // Copy the first cell before any callback. A nested query uses a different scratch array.
+        int first = ((x1 * N + y1) * N + z1) * words;
+        System.arraycopy(bits, first, acc, 0, words);
         for (int x = x1; x <= x2; x++)
             for (int y = y1; y <= y2; y++)
-                for (int z = z1; z <= z2; z++) {
+                for (int z = x == x1 && y == y1 ? z1 + 1 : z1; z <= z2; z++) {
                     int base = ((x * N + y) * N + z) * words;
                     for (int w = 0; w < words; w++) acc[w] |= bits[base + w];
                 }
         int n = list.size();
-        for (int w = 0; w < words; w++) {
+        int activeWords = words;
+        for (int w = 0; w < activeWords; w++) {
             long v = acc[w];
             while (v != 0) {
                 int idx = (w << 6) + Long.numberOfTrailingZeros(v);

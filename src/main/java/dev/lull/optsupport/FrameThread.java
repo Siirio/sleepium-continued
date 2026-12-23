@@ -215,7 +215,6 @@ public final class FrameThread {
         sideOn();
         setRenderThread(thread);
         FrameCoop.decide();
-        if (Boolean.getBoolean("sleep.test.compatProbe")) dev.compatprobe.CompatProbe.register();
         active = true;
         thread.start();
         LOG.info("[sleep/opt] frame thread: the GL context and the frame's drawing on a thread of their own (stage A1b)");
@@ -740,7 +739,7 @@ public final class FrameThread {
     /** the main thread, after each glfwPollEvents of ours */
     private static void polled() {
         long now = System.nanoTime();
-        if (lastPollNs != 0 && dev.lull.ClientMeter.measuring()) POLL_GAPS[(int) Math.min(1000, (now - lastPollNs) / 100_000L)]++;
+        if (lastPollNs != 0 && dev.lull.Probes.measuring()) POLL_GAPS[(int) Math.min(1000, (now - lastPollNs) / 100_000L)]++;
         lastPollNs = now;
     }
 
@@ -1738,7 +1737,7 @@ public final class FrameThread {
     private static long cpuMain0 = -1, cpuFrame0, cpuAt0;
 
     private static void cpuMark() {
-        if (cpuMain0 >= 0 || !dev.lull.ClientMeter.measuring()) return;
+        if (cpuMain0 >= 0 || !dev.lull.Probes.measuring()) return;
         var mx = java.lang.management.ManagementFactory.getThreadMXBean();
         cpuMain0 = mx.getThreadCpuTime(mainThread.getId());
         cpuFrame0 = mx.getThreadCpuTime(thread.getId());

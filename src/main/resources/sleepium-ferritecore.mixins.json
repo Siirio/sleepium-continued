@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.lull.merged.ferritecore.mixin",
+  "plugin": "dev.lull.merged.ferritecore.FerritePlugin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "sleepium.refmap.json",
+  "mixins": [
+    "FerriteStateMixin",
+    "FerriteFaceSturdyMixin",
+    "FerriteShapeMixin"
+  ],
+  "client": [
+    "FerriteKeyValueConditionMixin",
+    "FerriteAndConditionMixin",
+    "FerriteOrConditionMixin",
+    "FerriteMultiPartBuilderMixin",
+    "FerriteMultiPartLockMixin",
+    "FerriteModelManagerMixin",
+    "FerriteQuadMixin",
+    "FerriteModelVariantMixin",
+    "FerriteModelListsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

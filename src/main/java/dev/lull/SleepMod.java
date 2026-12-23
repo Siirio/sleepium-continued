@@ -18,6 +18,24 @@ public final class SleepMod {
     static final Logger LOGGER = LogUtils.getLogger();
 
     public SleepMod() {
+        if (FMLEnvironment.dist.isClient()
+                && (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.EntityOcclusion"))
+                && !net.minecraftforge.fml.ModList.get().isLoaded("entityculling")
+                && !net.minecraftforge.fml.ModList.get().isLoaded("jem_adaptive_culling")) {
+            MinecraftForge.EVENT_BUS.register(dev.lull.optsupport.adaptive.ClientLifecycle.class);
+            net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus()
+                    .register(dev.lull.optsupport.adaptive.ClientLifecycle.Resources.class);
+            net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+                    net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+                    dev.lull.optsupport.adaptive.JEMConfig.SPEC, "sleepium-adaptive-client.toml");
+        }
+        // the native layer has no Java fallback: switched on, on a platform with a library, it works or the game stops here with the
+        // reason; on another platform the hooks are not installed (NativeMixinPlugin) and nothing needs the library
+        if (Boolean.getBoolean("lab.native.noise") || Boolean.getBoolean("lab.native.sections")) {
+            if (dev.lull.nat.NativeLoader.supportedPlatform()) dev.lull.nat.NativeLoader.require("the enabled native switches");
+            else LOGGER.info("sleep: native switches are on but this platform has no library ({} {}): the native hooks are skipped",
+                    System.getProperty("os.name"), System.getProperty("os.arch"));
+        }
         IEventBus gameBus = MinecraftForge.EVENT_BUS;
         dev.lull.merged.compat.Compat.init(net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus());
         // vanilla 1.20.1 race: OctahedralGroup.rotate(Direction) publishes its lazily built rotatedDirections map before
@@ -27,24 +45,23 @@ public final class SleepMod {
         for (com.mojang.math.OctahedralGroup g : com.mojang.math.OctahedralGroup.values())
             for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) g.rotate(d);
         if (Boolean.getBoolean("lab.opt.HeapReturn")) LOGGER.info("sleep: {}", dev.lull.optsupport.HeapReturn.apply());   // memory back to the OS after bursts
-        if (Boolean.getBoolean("sleep.test.tickListener")) dev.compatprobe.TickListenerProbe.register();
-        if (Boolean.getBoolean("sleep.test.modlike")) testmods.modlikestate.ModLikeState.register();   // test: mods' mixins with thread-unsafe state in vanilla ticks
-        if (Boolean.getBoolean("sleep.test.escape") && net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) dev.compatprobe.EscapeProbe.register();   // (issue #11 test: a listener writing into the game's buffers)   // test: a thread-unsafe tick listener (Maximum speed's run lock)
-        if (Boolean.getBoolean("lab.opt.TrackFast")) dev.lull.optsupport.TrackFast.register();   // A/B switch and counters with /sleep bots
-        if (dev.lull.net.NetReactor.ENABLED) dev.lull.net.NetReactor.registerAb();   // /sleep bots ab flushlater
-        if (dev.lull.optsupport.NetOrderVerify.ON) dev.lull.optsupport.NetOrderVerify.register();   // measurement only: the order check with /sleep bots measure
         // classes the game loads only while played, learned and preloaded in the background (lab.opt.ClassPreload)
         gameBus.addListener(EventPriority.NORMAL, false, net.minecraftforge.event.server.ServerAboutToStartEvent.class, e -> dev.lull.optsupport.ClassPreload.preload());
         gameBus.addListener(EventPriority.NORMAL, false, net.minecraftforge.event.server.ServerStartedEvent.class, e -> dev.lull.optsupport.ClassPreload.started());
         gameBus.addListener(EventPriority.NORMAL, false, net.minecraftforge.event.server.ServerStoppedEvent.class, e -> dev.lull.optsupport.ClassPreload.stopped());
-        TickTimer.INSTANCE.register(gameBus);
-        EventCounter.INSTANCE.attach(gameBus);
-        EventBench.registerListeners(gameBus);
-        dev.lull.optsupport.DuplicateJars.find();   // two Sleepium jars in mods: said in the log (and in the chat on the client)
-        gameBus.addListener(SleepCommand::register);
-        gameBus.addListener(EventPriority.NORMAL, false, TickEvent.ServerTickEvent.class, e -> {
-            if (e.phase == TickEvent.Phase.START) NetBench.onTickStart();   // 1.21.1: ServerTickEvent.Pre
+        gameBus.addListener(EventPriority.NORMAL, false, net.minecraftforge.event.server.ServerStoppedEvent.class, e -> {
+            if (dev.lull.optsupport.sleep.SleepEngine.ON)
+                LOGGER.info("sleep: {}", dev.lull.optsupport.sleep.SleepEngine.stopped());
         });
+        dev.lull.leaks.LeakFixes.register(gameBus);
+        dev.lull.optsupport.DuplicateJars.find();   // two Sleepium jars in mods: said in the log (and in the chat on the client)
+        gameBus.addListener(UserCommands::register);
+        // the Mods page's measurement ends on the server tick
+        gameBus.addListener(EventPriority.LOWEST, false, TickEvent.ServerTickEvent.class, e -> {
+            if (e.phase == TickEvent.Phase.END && dev.lull.optsupport.ModProfile.serverTick() && e.getServer().isDedicatedServer())
+                LOGGER.info("[sleep/profile] measured what each mod costs: /sleepium report");
+        });
+        diagTools(gameBus);
         // the bulk transfer's messages and the coalescing capability: Forge's optional channels (1.21.1: RegisterPayloadHandlersEvent)
         dev.lull.net.BulkPayloads.register();
         gameBus.addListener(EventPriority.NORMAL, false, TickEvent.ServerTickEvent.class, e -> {
@@ -53,16 +70,13 @@ public final class SleepMod {
         gameBus.addListener(EventPriority.NORMAL, false, TickEvent.ServerTickEvent.class, e -> {
             if (e.phase == TickEvent.Phase.END) dev.lull.api.Travel.tick();   // 1.21.1: ServerTickEvent.Post
         });
-        gameBus.addListener(EventPriority.NORMAL, false, net.minecraftforge.event.level.ChunkEvent.Load.class, GenBench::onChunkLoad);
         gameBus.addListener(EventPriority.NORMAL, false, net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class, e -> {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) dev.lull.net.Bulk.onLogout(sp);
         });
-        dev.lull.net.BulkSelfTest.register();
         gameBus.addListener(EventPriority.NORMAL, false, net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.class, e -> {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p0) dev.lull.net.Coalesce.enable(p0);   // before anything big goes out (mods after it send theirs)
         });
         if (FMLEnvironment.dist.isClient()) {
-            ClientMeter.register(gameBus);   // class is only loaded on the physical client
             dev.lull.ui.SleepUi.register(gameBus);   // the settings screen (mod list, Options)
             // the render cache's frame budget (1.21.1: RenderFrameEvent.Pre; Forge 1.20.1: RenderTickEvent START)
             gameBus.addListener(EventPriority.HIGHEST, false, TickEvent.RenderTickEvent.class, e -> {
@@ -73,5 +87,16 @@ public final class SleepMod {
             });
         }
         System.out.println("[sleep] Sleepium for 1.20.1 / Forge loaded");
+    }
+
+    /** the measurement tools, where the jar has them (dev runs, a -Pdiag jar; not the release jar) */
+    private static void diagTools(IEventBus gameBus) {
+        try {
+            Class.forName("dev.lull.DiagTools").getMethod("init", IEventBus.class).invoke(null, gameBus);
+        } catch (ClassNotFoundException release) {
+            LOGGER.debug("sleep: no measurement tools in this jar");
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("sleep: the measurement tools did not start", e);
+        }
     }
 }

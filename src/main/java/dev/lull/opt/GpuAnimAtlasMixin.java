@@ -15,6 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GpuAnimAtlasMixin {
     @Shadow
     private java.util.List<?> animatedTextures;
+    @Shadow
+    private java.util.Map<net.minecraft.resources.ResourceLocation, net.minecraft.client.renderer.texture.TextureAtlasSprite> texturesByName;
 
     @Inject(method = "cycleAnimationFrames", at = @At("HEAD"), cancellable = true)
     private void sleep$atlasIn(CallbackInfo ci) {
@@ -26,6 +28,7 @@ public abstract class GpuAnimAtlasMixin {
         if (GpuAnim.on()) {
             sleep$t0 = System.nanoTime();   // (11-20: before the double atlas's catch-up copies - they were left out of the tick time)
             GpuAnim.atlas = ((AbstractTexture) (Object) this).getId();
+            GpuAnim.atlasOwner = this;
             if (GpuAnim.SCRATCH) GpuAnim.atlas = GpuAnim.scratchFor(GpuAnim.atlas);
             else if (dev.lull.optsupport.AtlasDouble.use()) GpuAnim.atlas = dev.lull.optsupport.AtlasDouble.begin((AbstractTexture) (Object) this, GpuAnim.atlas);
             GpuAnim.tickBegin();
@@ -41,6 +44,7 @@ public abstract class GpuAnimAtlasMixin {
     /** -Dlab.atlasDouble: a rebuilt atlas (resource reload) - its copies are made again from the new content */
     @Inject(method = "upload", at = @At("RETURN"))
     private void sleep$atlasUploaded(CallbackInfo ci) {
+        if (GpuAnim.on()) GpuAnim.owns(this, texturesByName.values());
         if (dev.lull.optsupport.AtlasDouble.ON) dev.lull.optsupport.AtlasDouble.uploaded((AbstractTexture) (Object) this);
     }
 
@@ -61,5 +65,6 @@ public abstract class GpuAnimAtlasMixin {
             if (ns >= 0) dev.lull.optsupport.AtlasDouble.tickDone(ns);
         }
         GpuAnim.atlas = 0;
+        GpuAnim.atlasOwner = null;
     }
 }

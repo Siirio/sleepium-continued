@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * draws (nextFloat, two nextInt) and doPlace's arguments are vanilla's. The block scan of doPlace is in
  * WorldgenFeatureOreMixin under the same flag.
  */
-@Mixin(OreFeature.class)
+@Mixin(value = OreFeature.class, priority = dev.lull.optsupport.MixinTouch.WRAPPABLE)
 public abstract class WorldgenOreScanMixin {
     @Shadow
     protected abstract boolean doPlace(WorldGenLevel level, RandomSource random, OreConfiguration config, double minX, double maxX,

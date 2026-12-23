@@ -10,6 +10,9 @@ import java.util.function.Predicate;
  * job back to Embium. What Embium leaves out is handed to it in the property {@code sleepium.takes}: names of its mixins
  * below its mixin package, and the words {@code uniformskip}, {@code framefences}, {@code samplercache}, {@code posepool},
  * which its code asks for.
+ * <p>
+ * Since the ranking (ModPriority) Embium is first and keeps these jobs: the list is empty and ours are retired while Embium
+ * is installed, unless {@code -Dsleep.arbiter.allowTakeovers=true} brings the takeover back.
  */
 public final class Takeovers {
     private Takeovers() {}
@@ -55,6 +58,7 @@ public final class Takeovers {
     /** @param on whether a switch (a system property) is on */
     public static List<String> embiumLeavesOut(Predicate<String> on) {
         List<String> out = new ArrayList<>();
+        if (!ModPriority.takeoversAllowed()) return out;   // Embium is rank 1 (ModPriority): it keeps its own jobs
         if (on.test("lab.opt.UniformDedupeMixin")) out.addAll(List.of("features.shader.uniform.UniformMixin", "uniformskip"));
         if (on.test("lab.opt.SpriteInterpolateMixin")) out.add("features.textures.animations.upload.SpriteContentsInterpolationMixin");
         if (on.test("lab.opt.ShaderSamplerCacheMixin")) out.addAll(List.of("features.render.immediate.buffer_builder.VertexBufferMixin", "samplercache"));
@@ -72,8 +76,12 @@ public final class Takeovers {
             "features.render.immediate.buffer_builder.VertexBufferMixin",
             new String[] {"com.mojang.blaze3d.vertex.VertexBuffer", "dev.lull.opt.ShaderSamplerNamesMixin"});
 
-    /** false when our replacement gives way to a third mod (asked while the mixin configs are prepared) */
-    private static boolean applies(String what) {
+    /**
+     * False when our replacement gives way to a third mod. Embium asks while the mixin configs are prepared. It calls
+     * this by name: the system properties must hold strings only (burningwave, inside The Impossible Library, casts every
+     * value to String, and a function stored there crashed the game at start).
+     */
+    public static boolean applies(String what) {
         String[] ours = REPLACEMENTS.get(what);
         return ours == null || !MixinYield.wouldYield(ours[0], ours[1]);
     }
@@ -83,6 +91,5 @@ public final class Takeovers {
         if (mods != null && mods.getModFileById("embeddium") != null && !embiumInstalled())
             System.out.println("[sleep/opt] the installed embeddium is not Embium: the parts that work with Embium stay off");
         System.setProperty(PROPERTY, String.join(",", embiumLeavesOut(Boolean::getBoolean)));
-        System.getProperties().put(PROPERTY + ".applies", (Predicate<String>) Takeovers::applies);
     }
 }

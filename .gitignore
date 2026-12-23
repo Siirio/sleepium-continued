@@ -9,3 +9,5 @@ build.log
 run-client/
 libs/
 backups/
+
+logs/

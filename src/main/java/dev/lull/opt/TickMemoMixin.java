@@ -7,7 +7,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 /**
  * exp/tick-memo: Level.tickBlockEntities asks shouldTickBlocksAt(pos) for every ticking block entity, every tick:
@@ -23,14 +24,14 @@ public abstract class TickMemoMixin {
 
     @Shadow public abstract long getGameTime();
 
-    @Shadow public abstract boolean shouldTickBlocksAt(long chunkPos);
-
-    @Redirect(method = "tickBlockEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;shouldTickBlocksAt(Lnet/minecraft/core/BlockPos;)Z"))
-    private boolean sleep$memoShouldTick(Level self, BlockPos pos) {
+    // wrapped, not redirected: Radium redirects the same call (its sleeping block entities have no position), and stays
+    @WrapOperation(method = "tickBlockEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;shouldTickBlocksAt(Lnet/minecraft/core/BlockPos;)Z"))
+    private boolean sleep$memoShouldTick(Level self, BlockPos pos, Operation<Boolean> original) {
+        if (pos == null) return original.call(self, pos);
         long chunk = ChunkPos.asLong(pos);
         long now = getGameTime();
         if (sleep$memoGameTime == now && sleep$memoChunk == chunk) return sleep$memoValue;
-        boolean v = shouldTickBlocksAt(chunk);
+        boolean v = original.call(self, pos);
         sleep$memoGameTime = now;
         sleep$memoChunk = chunk;
         sleep$memoValue = v;

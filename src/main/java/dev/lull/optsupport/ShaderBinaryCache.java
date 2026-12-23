@@ -37,6 +37,8 @@ public final class ShaderBinaryCache {
     private static Path directory;
     private static String driver;
     private static Boolean usable;
+    /** programs restored from a file, linked although a file was looked for, files handed to the writer (the start's summary) */
+    public static volatile int hits, misses, queued;
 
     private ShaderBinaryCache() {
     }
@@ -53,7 +55,11 @@ public final class ShaderBinaryCache {
         Path file = null;
         try {
             if (cache && usable()) file = directory.resolve(key(program, bound == null ? "" : bound.toString()) + ".bin");
-            if (file != null && restore(program, file)) return;
+            if (file != null && restore(program, file)) {
+                hits++;
+                return;
+            }
+            if (file != null) misses++;
             if (file != null) GL41.glProgramParameteri(program, GL41.GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL11.GL_TRUE);
         } catch (Throwable t) {
             failed(t);
@@ -159,6 +165,7 @@ public final class ShaderBinaryCache {
         } finally {
             MemoryUtil.memFree(binary);
         }
+        queued++;
         Util.ioPool().execute(() -> write(file, stored));
     }
 

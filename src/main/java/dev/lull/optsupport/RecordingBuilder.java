@@ -146,7 +146,14 @@ public final class RecordingBuilder extends DefaultedVertexConsumer implements B
     }
 
     /** a new run when the state differs from the last run's */
+    boolean deferTags;
+
     private void tag(int vertex) {
+        if (deferTags) {
+            // The dispatcher supplies a single tag per segment at merge time. Never read global ids here.
+            if (runs == 0) runAt[runs++] = vertex;
+            return;
+        }
         VertexTags.read(now, 0);
         if (runs > 0) {
             int k = (runs - 1) * 3;

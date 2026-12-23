@@ -30,6 +30,16 @@ public final class LabScheduler {
         return inRing + hSize;
     }
 
+    /** Release pending deadlines and start a new owner's game-time epoch. */
+    public void clear() {
+        java.util.Arrays.fill(slotSize, 0);
+        inRing = 0;
+        hSize = 0;
+        cursor = Long.MIN_VALUE;
+        added = 0;
+        taken = 0;
+    }
+
     public void add(long t, long k) {
         added++;
         if (cursor == Long.MIN_VALUE || t >= cursor + SLOTS) {

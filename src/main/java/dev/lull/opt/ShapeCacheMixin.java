@@ -1,5 +1,6 @@
 package dev.lull.opt;
 
+import dev.lull.merged.ferritecore.ShapeDedup;
 import dev.lull.optsupport.BlockCollisionMemo;
 import dev.lull.optsupport.OptCounters;
 import dev.lull.optsupport.ShapePurity;
@@ -39,7 +40,7 @@ public abstract class ShapeCacheMixin implements BlockCollisionMemo.StaticShape 
     private void sleep$check(VoxelShape cached, BlockGetter level, BlockPos pos, CollisionContext context) {
         VoxelShape v = ((BlockBehaviourInvoker) getBlock()).sleep$getCollisionShape(asState(), level, pos, context);
         OptCounters.SHAPE_CHECKED.incrementAndGet();
-        if (v != cached && OptCounters.SHAPE_MISMATCHES.incrementAndGet() <= 5)
+        if (ShapeDedup.known(v) != cached && OptCounters.SHAPE_MISMATCHES.incrementAndGet() <= 5)
             System.out.println("[sleep/opt] shape cache MISMATCH " + asState() + " at " + pos + (v.equals(cached) ? " (equal, not same object)" : ""));
     }
 
@@ -58,7 +59,7 @@ public abstract class ShapeCacheMixin implements BlockCollisionMemo.StaticShape 
         Block block = getBlock();
         // getCollisionShape(level, pos) returns cache.collisionShape whenever the cache exists (no dynamic shape)
         sleep$collision = !block.hasDynamicShape() && ShapePurity.isStatic(block)
-                ? ((BlockBehaviourInvoker) block).sleep$getCollisionShape(asState(), EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty()) : null;
+                ? ShapeDedup.known(((BlockBehaviourInvoker) block).sleep$getCollisionShape(asState(), EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty())) : null;
         // (the block itself, as the cache just built computed its collisionShape - the same object, its shape being static -
         // not getCollisionShape(level, pos), which reads the cache: ModernFix's lazy cache counts what initCache reaches as
         // cache state and puts its cache build at the head of every method reading it, its own build included: a

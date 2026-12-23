@@ -79,6 +79,7 @@ punchy.skipUnusedGeoScan	punchy		d
 punchy.memoActiveMixOptions	punchy		
 punchy.memoAnimationMerge	punchy		
 punchy.memoSpearChecks	punchy		
+punchy.memoMissingClientClass	punchy		
 alltheleaks.skipCrashReportGc	alltheleaks		
 alltheleaks.skipServerStopGc	alltheleaks		
 placebo.skipEmptyEnchantmentEvent	placebo		
@@ -183,3 +184,8 @@ lionfishapi.cacheModelParts	lionfishapi
 lionfishapi.leanModelAnimator	lionfishapi		
 lionfishapi.leanKeyframeAnimation	lionfishapi		d
 chimes.skipClientPhantomScan	chimes		
+audioyt.skipEmptyJukeboxSections	audioyt_1_20_1		
+trials.skipEmptyCrafterLookup	trials		
+farmandcharm.skipEmptySiloLookup	farm_and_charm		
+nostructureoverlap.indexPlacedStructures	nostructureoverlap		
+primal.skipUnchangedConchPet	primal		

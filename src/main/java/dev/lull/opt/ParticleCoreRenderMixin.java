@@ -23,7 +23,7 @@ public abstract class ParticleCoreRenderMixin extends Particle {
 
     @WrapMethod(method = "render")
     private void sleep$far(VertexConsumer buffer, Camera camera, float partialTick, Operation<Void> original) {
-        if (!ShaderPack.on() && ParticleLimits.farAway(x, y, z, camera)) return;
+        if (!ShaderPack.shadowPass() && ParticleLimits.farAway(x, y, z, camera)) return;
         original.call(buffer, camera, partialTick);
     }
 }

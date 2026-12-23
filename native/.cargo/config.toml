@@ -1,0 +1,10 @@
+# the C runtime is linked in: the library loads on a machine without the Visual C++ redistributable.
+# x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, MOVBE, F16C): the whole crate is built for it, with no slower copy of any kernel.
+# Java refuses to load the library on a processor without it (NativeLoader), the library checks it again at self-test.
+# Rust never fuses a multiply and an add by itself, so the results stay vanilla's bit for bit.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "target-cpu=x86-64-v3"]
+
+# Intel Macs: the same x86-64-v3 code (Haswell and newer). Apple silicon needs no flags.
+[target.x86_64-apple-darwin]
+rustflags = ["-C", "target-cpu=x86-64-v3"]
