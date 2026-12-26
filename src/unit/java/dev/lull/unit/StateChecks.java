@@ -4,11 +4,14 @@ import com.google.common.collect.HashBasedTable;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Table;
 import dev.lull.merged.ferritecore.ModelCaches;
+import dev.lull.merged.ferritecore.ModelSides;
+import dev.lull.merged.ferritecore.StateMaps;
 import dev.lull.merged.ferritecore.ShapeDedup;
 import dev.lull.merged.ferritecore.NeighborTables;
 import dev.lull.merged.ferritecore.Shared;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,10 +31,67 @@ public final class StateChecks {
 
     public static void run() {
         neighbours();
+        collector();
         sharedData();
         modelCaches();
         shapes();
         quads();
+        propertyViews();
+        modelSides();
+    }
+
+    /** the first blocks of a property set get value views, which must read exactly as the maps they stand for */
+    private static void propertyViews() {
+        String lit = new String("lit");
+        String age = new String("age");
+        Map<String, List<Object>> possible = Map.of(lit, List.of(true, false), age, List.of(0, 1, 2));
+        for (int block = 0; block < 5; block++) {
+            Map<Map<String, Object>, String> states = new LinkedHashMap<>();
+            for (Object on : possible.get(lit))
+                for (Object years : possible.get(age))
+                    states.put(ImmutableMap.of(lit, on, age, years), block + "/" + on + "/" + years);
+            for (Map.Entry<Map<String, Object>, String> state : states.entrySet()) {
+                ImmutableMap<String, Object> own = (ImmutableMap<String, Object>) state.getKey();
+                ImmutableMap<String, Object> kept = StateMaps.compact(own, NeighborTables.tableFor(states, own, possible::get));
+                check(kept.getClass().getSimpleName().equals("SleepiumStateMap") == block < 3, "views for the first blocks: " + block);
+                check(kept.equals(own) && own.equals(kept) && kept.hashCode() == own.hashCode(), "equal to its map");
+                same(own.toString(), kept.toString(), "printed");
+                check(new ArrayList<>(kept.entrySet()).equals(new ArrayList<>(own.entrySet())), "entry order");
+                check(new ArrayList<>(kept.keySet()).equals(new ArrayList<>(own.keySet())), "key order");
+                check(new ArrayList<>(kept.values()).equals(new ArrayList<>(own.values())), "value order");
+                check(kept.size() == 2 && !kept.isEmpty() && kept.containsKey(lit) && !kept.containsKey("none"), "size and keys");
+                check(kept.get(lit) == own.get(lit) && kept.get(new String("age")) == own.get(age), "the same value objects");
+                check(kept.get("none") == null && kept.get(null) == null, "no such property");
+                check(kept.containsValue(own.get(age)) && ImmutableMap.copyOf(kept) == kept, "guava reads it as immutable");
+            }
+        }
+        // one property: a shared one-entry map
+        Map<Map<String, Object>, String> single = new LinkedHashMap<>();
+        single.put(ImmutableMap.of(age, 0), "a");
+        single.put(ImmutableMap.of(age, 1), "b");
+        single.put(ImmutableMap.of(age, 2), "c");
+        ImmutableMap<String, Object> own = ImmutableMap.of(age, 0);
+        check(StateMaps.compact(own, NeighborTables.tableFor(single, own, possible::get)) == Shared.map(ImmutableMap.<String, Object>of(age, 0)), "one property");
+    }
+
+    private static void modelSides() {
+        List<net.minecraft.client.renderer.block.model.BakedQuad> empty = ModelSides.unculled(new ArrayList<>());
+        check((Object) empty == List.of(), "one empty list");
+        EnumMap<Direction, List<net.minecraft.client.renderer.block.model.BakedQuad>> none = new EnumMap<>(Direction.class);
+        EnumMap<Direction, List<net.minecraft.client.renderer.block.model.BakedQuad>> other = new EnumMap<>(Direction.class);
+        for (Direction side : Direction.values()) {
+            none.put(side, new ArrayList<>());
+            other.put(side, new ArrayList<>());
+        }
+        var first = ModelSides.culled(none);
+        check(first == ModelSides.culled(other) && first.size() == 6, "one empty side map");
+        check(ModelSides.culled(first) == first, "done once, not again");
+        var lazy = new java.util.LinkedList<net.minecraft.client.renderer.block.model.BakedQuad>();
+        check(ModelSides.unculled(lazy) == lazy, "another list class stays");
+        check(ModelSides.culled(new java.util.HashMap<>()).isEmpty(), "another map class stays");
+
+        VoxelShape[] full = faces(Shapes.block());
+        check(ShapeDedup.occlusion(full) == ShapeDedup.occlusion(faces(Shapes.block())), "one array of full faces");
     }
 
     /** a block with "lit" (true, false) and "age" (0, 1, 2): six states, vanilla's table rebuilt as the oracle */
@@ -91,9 +151,8 @@ public final class StateChecks {
     }
 
     private static void modelCaches() {
-        ModelCaches.end();
         Predicate<Integer> outside = n -> true;
-        check(ModelCaches.allOf(List.of(outside)) != ModelCaches.allOf(List.of(outside)), "outside a reload nothing is kept");
+        check(ModelCaches.allOf(List.of(outside)) != ModelCaches.allOf(List.of(outside)), "before the first reload nothing is kept");
         Object lone = new String("north");
         ModelCaches.condition(lone, "v", outside);
         Predicate<Integer> other = n -> false;
@@ -108,7 +167,7 @@ public final class StateChecks {
         check(either.test(5) && either.test(12) && !either.test(13), "any of");
         check(ModelCaches.allOf(List.of(even, small)) == both, "the same parts: one predicate");
         check(ModelCaches.anyOf(List.of(even, small)) == either, "and 'any' apart from 'all'");
-        check(ModelCaches.allOf(List.of(small, even)) != both, "parts keep their order");
+        check(ModelCaches.allOf(List.of(small, even)) == both, "the same parts in another order: one predicate");
         List<Predicate<Integer>> parts = new ArrayList<>(List.of(even));
         Predicate<Integer> one = ModelCaches.allOf(parts);
         parts.add(small);
@@ -125,7 +184,21 @@ public final class StateChecks {
         check(ModelCaches.model(List.of(both), p -> "model" + made[0]++) == model && made[0] == 1, "one model per part list");
         ModelCaches.begin();
         check(ModelCaches.allOf(List.of(even, small)) != both, "a new reload starts empty");
-        ModelCaches.end();
+        long reload = ModelCaches.begin();
+        List<String> early = List.of("early");
+        Object kept0 = ModelCaches.model(early, p -> new Object());
+        ModelCaches.end(reload);
+        List<String> late = List.of("late");
+        Object lateModel = ModelCaches.model(late, p -> new Object());
+        check(ModelCaches.model(late, p -> new Object()) == lateModel, "a model baked later is shared too");
+        check(kept0 != null && ModelCaches.model(early, p -> new Object()) != kept0, "the reload's own models are let go");
+        long older = ModelCaches.begin();
+        long newer = ModelCaches.begin();
+        ModelCaches.end(older);
+        Predicate<Integer> kept = ModelCaches.allOf(List.of(even, small));
+        check(ModelCaches.allOf(List.of(even, small)) == kept, "a late older reload leaves the newer one open");
+        ModelCaches.end(newer);
+        check(ModelCaches.allOf(List.of(even, small)) == kept, "predicates stay until the next reload");
     }
 
     /** every shape built twice: merged exactly when it is the same shape, and nothing read from either changes */
@@ -177,9 +250,16 @@ public final class StateChecks {
             check(boxes(got).equals(before), "same faces " + i);
             boolean slice = Arrays.stream(one).anyMatch(face -> face instanceof SliceShape);
             if (slice) sliced++;
-            check(got == (slice ? one : again), "one face array " + i);
+            check(got == (slice || got == one ? one : again), "one face array " + i);
         }
         check(sliced >= 4, "sliced faces were among the cases: " + sliced);
+
+        // two arrays with the same first face and another face different stay apart
+        VoxelShape[] low = faces(kinds.get(0).get());
+        VoxelShape[] mixed = faces(kinds.get(0).get());
+        mixed[5] = Shapes.getFaceShape(Shapes.box(0, 0, 0, 1, 0.9, 1), Direction.EAST);
+        ShapeDedup.occlusion(low);
+        check(ShapeDedup.occlusion(mixed) == mixed, "one other face: its own array");
         check(ShapeDedup.occlusion(null) == null, "a state that does not occlude");
     }
 
@@ -198,16 +278,33 @@ public final class StateChecks {
         int[] copy = data.clone();
         int[] changed = data.clone();
         changed[7] = 9;
-        check(ModelCaches.vertices(data) == data && ModelCaches.vertices(copy) == copy, "outside a reload every quad keeps its own");
-        ModelCaches.begin();
+        long reload = ModelCaches.begin();
         check(ModelCaches.vertices(data) == data, "the first is kept");
         check(ModelCaches.vertices(copy) == data, "equal numbers: one array");
         check(ModelCaches.vertices(changed) == changed, "one other number: its own");
         int[] reversed = {8, 7, 6, 5, 4, 3, 2, 1};
         check(ModelCaches.vertices(reversed) == reversed, "order matters");
-        ModelCaches.end();
+        ModelCaches.end(reload);
         int[] later = data.clone();
-        check(ModelCaches.vertices(later) == later, "dropped after the reload");
+        check(ModelCaches.vertices(later) == later, "the reload's own table is dropped");
+        check(ModelCaches.vertices(data.clone()) == later, "quads baked later share among themselves");
+        for (int i = 0; i < 5000; i++) ModelCaches.vertices(new int[] {i, i});
+        check(ModelCaches.vertices(data.clone()) == later, "kept through growth while in use");
+    }
+
+    /** the faster collection map walks in insertion order, gives the same tables and still answers vanilla's lookups */
+    private static void collector() {
+        Map<String, List<Object>> possible = Map.of("on", List.of(true, false), "n", List.of(0, 1));
+        Map<Map<String, Object>, String> states = new dev.lull.merged.ferritecore.StateCollector<>();
+        Map<Map<String, Object>, String> plain = new LinkedHashMap<>();
+        for (Object on : possible.get("on"))
+            for (Object n : possible.get("n")) {
+                states.put(ImmutableMap.of("on", on, "n", n), on + "/" + n);
+                plain.put(ImmutableMap.of("on", on, "n", n), on + "/" + n);
+            }
+        check(states.size() == 4 && new java.util.ArrayList<>(states.values()).equals(new java.util.ArrayList<>(plain.values())), "collector order");
+        same("false/1", states.get(ImmutableMap.of("on", false, "n", 1)), "collector lookup");
+        same("true/1", NeighborTables.tableFor(states, ImmutableMap.of("on", true, "n", 0), possible::get).get("n", 1), "table from collector");
     }
 
     private static void same(Object expected, Object actual, String what) {

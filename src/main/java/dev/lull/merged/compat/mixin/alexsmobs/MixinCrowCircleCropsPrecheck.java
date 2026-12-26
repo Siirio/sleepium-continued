@@ -1,5 +1,7 @@
 package dev.lull.merged.compat.mixin.alexsmobs;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.github.alexthe666.alexsmobs.entity.ai.CrowAICircleCrops;
 import com.github.alexthe666.alexsmobs.misc.AMTagRegistry;
 import dev.lull.merged.compat.CompatConfig;
@@ -14,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin({MoveToBlockGoal.class})
+@Mixin(value = {MoveToBlockGoal.class}, priority = 1100)
 public abstract class MixinCrowCircleCropsPrecheck {
    @Shadow
    @Final
@@ -28,13 +30,11 @@ public abstract class MixinCrowCircleCropsPrecheck {
    @Shadow
    protected int verticalSearchStart;
 
-   @Inject(
+   @WrapMethod(
       method = {"findNearestBlock"},
-      at = {@At("HEAD")},
-      cancellable = true,
       require = 0
    )
-   private void sleepc$skipEmptyCropScan(CallbackInfoReturnable<Boolean> cir) {
+   private boolean sleepc$skipEmptyCropScan(Operation<Boolean> original) {
       if (CompatConfig.alexsmobsCrowScanPrecheck && (Object)this instanceof CrowAICircleCrops) {
          BlockPos pos = this.mob.blockPosition();
          int horizontal = this.searchRange - 1;
@@ -49,8 +49,10 @@ public abstract class MixinCrowCircleCropsPrecheck {
             pos.getZ() + horizontal,
             state -> state.is(AMTagRegistry.CROW_FOODBLOCKS)
          )) {
-            cir.setReturnValue(false);
+            return false;
          }
       }
+
+      return original.call();
    }
 }

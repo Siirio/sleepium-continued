@@ -34,6 +34,9 @@ public final class QuadWriter {
 
     private QuadWriter() {}
 
+    /** The fallback's one vector on the render thread (from Bons and Furious' QuadVertices, GPL-3.0). */
+    public static final org.joml.Vector4f SCRATCH = new org.joml.Vector4f();
+
     /** whether the quad was written: only into a plain entity buffer */
     public static boolean write(GeoQuad quad, Matrix4f pose, Vector3f normal, VertexConsumer buffer, int light, int overlay,
             float red, float green, float blue, float alpha) {

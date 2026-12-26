@@ -1,5 +1,6 @@
 package dev.lull.merged.compat.mixin.lionfishapi;
 
+import dev.lull.optsupport.BonsArbiter;
 import com.bawnorton.mixinsquared.TargetHandler;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -23,6 +24,15 @@ public abstract class MixinLionfishFluidCollision {
       require = 0
    )
    private Vec3 sleepc$leanFluidCollision(Vec3 original, Operation<Vec3> operation) {
-      return !CompatConfig.lionfishapiLeanFluidCollision ? (Vec3)operation.call(new Object[]{original}) : LionfishFluidWalk.collide((Entity)(Object)this, original);
+      if (!CompatConfig.lionfishapiLeanFluidCollision) {
+         return (Vec3)operation.call(new Object[]{original});
+      }
+
+      Entity self = (Entity)(Object)this;
+      if (!BonsArbiter.theirsApplies("lionfishapi_fluid_walk_scan")) {
+         return LionfishFluidWalk.collide(self, original);
+      }
+
+      return LionfishFluidWalk.applies(self, original) ? (Vec3)operation.call(new Object[]{original}) : original;
    }
 }

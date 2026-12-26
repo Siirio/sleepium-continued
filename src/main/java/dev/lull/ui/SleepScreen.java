@@ -857,6 +857,14 @@ public final class SleepScreen extends Screen {
     }
 
     private Row packRow(String name, Component label) {
+        String oldGl = name == null ? null : ShaderPipeline.unsupportedGl();
+        if (oldGl != null) {   // red, not selectable, the reason in the description
+            Button no = Button.builder(Component.translatable("sleepium.ui.shaders.unavailable").withStyle(ChatFormatting.RED), x -> {
+            }).size(80, 20).build();
+            no.active = false;
+            Component red = label.copy().withStyle(ChatFormatting.RED);
+            return new Row(() -> red, null, Component.translatable("sleepium.ui.shaders.unsupported", oldGl).withStyle(ChatFormatting.RED), no);
+        }
         Button use = Button.builder(Component.empty(), x -> {
             pack = name;
             ShaderPipeline.request(name);   // live: prepared over frames, then on

@@ -32,6 +32,8 @@ public final class ShapeDedup {
     private static final Object2ObjectOpenCustomHashMap<VoxelShape, VoxelShape> COLLISION = new Object2ObjectOpenCustomHashMap<>(SAME);
     /** by the shape the six faces were cut from */
     private static final Object2ObjectOpenCustomHashMap<VoxelShape, VoxelShape[]> OCCLUSION = new Object2ObjectOpenCustomHashMap<>(SAME);
+    /** face arrays of nothing but the full block and the empty shape: at most 64 of them */
+    private static final Object2ObjectOpenCustomHashMap<Object[], VoxelShape[]> PLAIN = new Object2ObjectOpenCustomHashMap<>(IdentityArrays.STRATEGY);
     private static volatile boolean used;
 
     static {
@@ -63,11 +65,31 @@ public final class ShapeDedup {
     /** the kept face array for a state's occlusion shapes (nobody writes it after it is filled) */
     public static synchronized VoxelShape[] occlusion(VoxelShape[] faces) {
         VoxelShape source = sliced(faces);
-        if (source == null) return faces;
+        if (source == null) return plain(faces);
         VoxelShape[] kept = OCCLUSION.putIfAbsent(source, faces);
-        if (kept == null) return faces;
+        if (kept == null || !sameFaces(kept, faces)) return faces;
         share(sliced(kept), source);
         return kept;
+    }
+
+    private static VoxelShape[] plain(VoxelShape[] faces) {
+        if (faces == null) return null;
+        for (VoxelShape face : faces) if (face != Shapes.block() && face != Shapes.empty()) return faces;
+        VoxelShape[] kept = PLAIN.putIfAbsent(faces, faces);
+        return kept == null ? faces : kept;
+    }
+
+    /** the first sliced face only finds a candidate: every face must cut the same shape */
+    private static boolean sameFaces(VoxelShape[] kept, VoxelShape[] faces) {
+        if (kept.length != faces.length) return false;
+        for (int i = 0; i < faces.length; i++) {
+            VoxelShape a = kept[i];
+            VoxelShape b = faces[i];
+            if (a instanceof SliceShape x && b instanceof SliceShape y) {
+                if (!same(x.delegate, y.delegate)) return false;
+            } else if (!same(a, b)) return false;
+        }
+        return true;
     }
 
     private static VoxelShape sliced(VoxelShape[] faces) {

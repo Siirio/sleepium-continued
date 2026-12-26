@@ -59,6 +59,7 @@ public final class NativeExactness {
         blended(new SplittableRandom(seed + 1), Integer.getInteger("exact.blends", 16));
         walks(new SplittableRandom(seed + 2), Integer.getInteger("exact.walks", 400));
         zlib(new SplittableRandom(seed + 3));
+        zstd();
         ShadowExact.frustum(new SplittableRandom(seed + 7),
                 new java.io.File("libs/compat/emberlens-mc1.20.1-1.8.12.jar"), NativeExactness::fail);
         DensityExact.check(new SplittableRandom(seed + 4), (what, pair) -> compare(what, pair[0], pair[1]), NativeExactness::fail);
@@ -446,7 +447,36 @@ public final class NativeExactness {
             if (!Arrays.equals(data, exact)) fail("zlib: the packet inflate differs, round " + round);
             streams += 3;
         }
+        // a stream shorter than the buffer asked for leaves zeros, not the last packet's bytes
+        byte[] longer = new byte[4096];
+        Arrays.fill(longer, (byte) 7);
+        Zlib.inflateInto(jdkDeflate(longer), new byte[longer.length]);
+        byte[] shorter = new byte[longer.length];
+        Zlib.inflateInto(jdkDeflate(new byte[] {1, 2, 3}), shorter);
+        if (!Arrays.equals(shorter, Arrays.copyOf(new byte[] {1, 2, 3}, longer.length))) fail("zlib: a short stream left old bytes behind");
         System.out.println("zlib streams equal: " + streams);
+    }
+
+    /** the JNI side of the connection's zstd stream: blocks of one stream come back, a wrong length fails */
+    private static void zstd() {
+        long out = Zstd.newCompressor(3), back = Zstd.newDecompressor();
+        for (int length : new int[] {300, 300, 70_000, 1}) {
+            java.nio.ByteBuffer plain = java.nio.ByteBuffer.allocateDirect(length);
+            for (int i = 0; i < length; i++) plain.put(i, (byte) (i % 251));
+            java.nio.ByteBuffer packed = java.nio.ByteBuffer.allocateDirect(length + 512), read = java.nio.ByteBuffer.allocateDirect(length);
+            int n = Zstd.compress(out, plain, length, packed, packed.capacity());
+            if (n <= 0 || Zstd.decompress(back, packed, n, read, length) != length || !read.equals(plain)) fail("zstd: " + length + " bytes differ");
+        }
+        Zstd.freeCompressor(out);
+        Zstd.freeDecompressor(back);
+    }
+
+    private static byte[] jdkDeflate(byte[] data) throws java.io.IOException {
+        java.io.ByteArrayOutputStream packed = new java.io.ByteArrayOutputStream();
+        try (var out = new java.util.zip.DeflaterOutputStream(packed)) {
+            out.write(data);
+        }
+        return packed.toByteArray();
     }
 
     // ------------------------------------------------------------------------------------------------ vectors

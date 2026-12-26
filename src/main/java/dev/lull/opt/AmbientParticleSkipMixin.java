@@ -30,6 +30,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class AmbientParticleSkipMixin {
     @Unique private static final boolean sleep$CELLS = Boolean.getBoolean("lab.opt.AmbientCellSkip");
     @Unique private static final Predicate<Holder<Biome>> sleep$HAS_PARTICLE = h -> h.value().getAmbientParticle().isPresent();
+    /** their uniform-section lookup (its mixin is cancelled for ours), null without it */
+    @Unique private static final java.lang.invoke.MethodHandle sleep$THEIRS =
+            dev.lull.optsupport.BonsArbiter.animateTickBiome(ClientLevel.class, BlockPos.class, Holder.class);
     @Unique private final AmbientCells.Sections sleep$sections = this::sleep$sectionMayHave;
     @Unique private Holder<Biome> sleep$none;
     @Unique private long sleep$tick = Long.MIN_VALUE;
@@ -56,7 +59,12 @@ public abstract class AmbientParticleSkipMixin {
                 return none;
             }
         }
-        return level.getBiome(pos);
+        if (sleep$THEIRS == null) return level.getBiome(pos);
+        try {
+            return (Holder<Biome>) sleep$THEIRS.invokeExact(level, pos);
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** what LevelReader.getNoiseBiome reads for a quart of this section: the chunk's palette, else the uncached biome */

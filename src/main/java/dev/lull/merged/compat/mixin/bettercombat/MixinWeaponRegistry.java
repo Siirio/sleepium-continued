@@ -53,6 +53,15 @@ public abstract class MixinWeaponRegistry {
    }
 
    @Inject(
+      method = {"register"},
+      at = {@At("RETURN")},
+      require = 0
+   )
+   private static void sleepc$dropCacheOnRegister(CallbackInfo ci) {
+      WeaponAttributesCache.clear();
+   }
+
+   @Inject(
       method = {"loadAttributes(Lnet/minecraft/server/packs/resources/ResourceManager;)V"},
       at = {@At("RETURN")},
       require = 0

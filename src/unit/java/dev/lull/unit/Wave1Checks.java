@@ -99,10 +99,10 @@ public final class Wave1Checks {
             boolean libraryUsable = (bits & 2) != 0;
             boolean conflict = (bits & 1) != 0;
             String expected;
-            if (!switchedOn) {
-                expected = "SKIP";                 // switched off by the player: nothing installed, no exception
-            } else if (!supportedPlatform || !libraryUsable) {
-                expected = "STOP_NO_LIBRARY";      // no library for this system, or a broken one: stop with the reason
+            if (!switchedOn || !supportedPlatform) {
+                expected = "SKIP";                 // switched off, or a computer without a library: nothing installed
+            } else if (!libraryUsable) {
+                expected = "STOP_NO_LIBRARY";      // a broken library: stop with the reason
             } else if (conflict) {
                 expected = "STOP_CONFLICT";
             } else {

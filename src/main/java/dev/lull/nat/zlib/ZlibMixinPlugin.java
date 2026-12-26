@@ -10,14 +10,15 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 /**
  * sleepium-native-zlib.mixins.json: region files and packets through the Rust zlib. On by default,
- * -Dlab.native.zlib=false (or the same line in config/sleepium.properties) switches it off. There is no Java
- * fallback: with the switch on, an unusable library stops the game. Decided once, at startup.
+ * -Dlab.native.zlib=false (or the same line in config/sleepium.properties) switches it off. On a computer the library is
+ * not built for, left out; else an unusable library stops the game. Decided once, at startup.
  */
 public final class ZlibMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         GameDefaults.ensure();   // the player's settings file is read before any switch
         if (!Boolean.parseBoolean(System.getProperty("lab.native.zlib", "true"))) return false;
+        if (NativeLoader.hardwareProblem() != null) return false;
         NativeLoader.require("native compression (-Dlab.native.zlib=false switches it off)");
         return true;
     }

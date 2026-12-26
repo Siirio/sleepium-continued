@@ -41,6 +41,8 @@ public final class NativeStats {
         for (Kernel kernel : Kernel.values()) {
             text.append(' ').append(kernel.name().toLowerCase(java.util.Locale.ROOT)).append('=').append(CALLS[kernel.ordinal()].sum());
         }
+        text.append("; kept buffers KB zlib=").append(BufferCounts.ZLIB.sum() >> 10)
+                .append(" multidraw=").append(BufferCounts.MULTIDRAW.sum() >> 10);
         return text.append("; density interpolators compiled=").append(COMPILED.sum()).append(" java=").append(REFUSED.sum())
                 .toString();
     }

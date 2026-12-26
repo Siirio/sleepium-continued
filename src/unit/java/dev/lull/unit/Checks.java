@@ -51,7 +51,40 @@ public final class Checks {
         return out;
     }
 
+    /** every row of the Compatibility page names a switch of CompatConfig: a row without one crashes Video Settings */
+    private static void compatRows() throws Exception {
+        try (java.io.InputStream in = Checks.class.getResourceAsStream("/assets/sleepium/compat.tsv")) {
+            for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\r?\n")) {
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                String key = line.split("\t", 2)[0];
+                if (!dev.lull.merged.compat.CompatConfig.SPEC.getSpec().contains(key))
+                    throw new AssertionError("compat.tsv lists a switch that CompatConfig does not define: " + key);
+            }
+        }
+    }
+
+    /** the one-write VarInt gives vanilla's bytes */
+    private static void wireWrites() {
+        java.util.SplittableRandom r = new java.util.SplittableRandom(1);
+        io.netty.buffer.ByteBuf ours = io.netty.buffer.Unpooled.buffer(), vanilla = io.netty.buffer.Unpooled.buffer();
+        int[] edges = {0, 1, 127, 128, 16383, 16384, 2097151, 2097152, 268435455, 268435456, Integer.MAX_VALUE, Integer.MIN_VALUE, -1};
+        for (int i = 0; i < 100_000; i++) {
+            int v = i < edges.length ? edges[i] : r.nextInt() >>> r.nextInt(32);
+            dev.lull.net.WireWrites.varInt(ours.clear(), v);
+            vanilla.clear();
+            int rest = v;
+            while ((rest & -128) != 0) {
+                vanilla.writeByte(rest & 127 | 128);
+                rest >>>= 7;
+            }
+            vanilla.writeByte(rest);
+            check(ours.equals(vanilla), "VarInt bytes of " + v);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        compatRows();
+        wireWrites();
         // which foreign injectors a wrappable overwrite of ours stands under
         check(hard("Lorg/spongepowered/asm/mixin/injection/Inject;", "HEAD", 1000).isEmpty(), "inject at head wraps");
         check(hard("Lorg/spongepowered/asm/mixin/injection/Inject;", "RETURN", 1000).isEmpty(), "inject at return wraps");
@@ -153,6 +186,7 @@ public final class Checks {
         frameStatistics();
         schedulerClear();
         NativeChecks.run();
+        dev.lull.nat.CipherChecks.run();
         Wave1Checks.run();
         NoiseKernelChecks.run();
         StartupChecks.run();

@@ -26,7 +26,6 @@ public static boolean masterEnabled = true;
    public static boolean curiosCacheEntitySlotLookup = true;
    public static boolean curiosFastEquippedItemMiss = true;
    public static boolean curiosFastFindFirstMiss = true;
-   public static boolean curiosLastingMobPresence = true;
    public static boolean curiosReuseCurioMapView = true;
    public static boolean curiosReconcileCachedSlotModifiers = true;
    public static boolean curiosThreadSafeCaches = true;
@@ -152,7 +151,6 @@ public static boolean masterEnabled = true;
    public static boolean cataclysmCacheHomeDimension = true;
    public static boolean legendarymonstersCacheShakeScan = true;
    public static int legendarymonstersBossMusicInterval = 10;
-   public static boolean legendarymonstersSkipDeadZoomWork = true;
    public static boolean legendarymonstersGuardCameraNullPlayer = true;
    public static boolean legendarymonstersFixAnnihilatorProcChance = true;
    public static boolean ambientsoundsMemoBiomeMatch = true;
@@ -284,13 +282,6 @@ public static boolean masterEnabled = true;
          builder.comment("Answer ICuriosItemHandler#findFirstCurio(Item) from the same per-tick set instead of walking every slot handler.")
             .define("fastFindFirstMiss", true),
          v -> curiosFastFindFirstMiss = v
-      );
-      gate(
-         builder.comment(
-               "Keep a mob's set of worn curios until its curio inventory actually changes instead of rebuilding it every tick. Zombies, skeletons and other mobs that Artifacts gives curio slots to had the set rebuilt on every tick. Players still rebuild every tick."
-            )
-            .define("lastingMobPresence", true),
-         v -> curiosLastingMobPresence = v
       );
       gate(
          builder.comment("Hand out one reusable unmodifiable view of an entity's curio slot map instead of wrapping the map again on every single call.")
@@ -1211,13 +1202,6 @@ public static boolean masterEnabled = true;
             .defineInRange("bossMusicInterval", 10, 1, 200),
          1,
          v -> legendarymonstersBossMusicInterval = v
-      );
-      gate(
-         builder.comment(
-               "Skip the dynamic camera zoom listener. It scans for zoom entities every frame and then throws away the only value it computes, so the eight view clip raycasts behind that value change nothing. Client."
-            )
-            .define("skipDeadZoomWork", true),
-         v -> legendarymonstersSkipDeadZoomWork = v
       );
       gate(
          builder.comment(

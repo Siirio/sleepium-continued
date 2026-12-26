@@ -20,9 +20,10 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Loads the library packed in the jar, once, at startup: platform, processor (x86-64-v3: AVX2 and FMA), the SHA-256 the
- * build recorded for it, the self-test with the recorded vanilla results. There is no Java fallback: when the native
- * hooks are on and any of these fails, the game stops with the reason (NativeMixinPlugin). These checks cost
- * milliseconds, once; nothing here runs per call.
+ * build recorded for it, the self-test with the recorded vanilla results. A computer the library is not built for
+ * ({@link #hardwareProblem}) runs without the native hooks, on the game's own Java code. On a computer it is built for,
+ * a library that does not load or fails its self-test stops the game with the reason. These checks cost milliseconds,
+ * once; nothing here runs per call.
  */
 public final class NativeLoader {
     /** The library of the running platform, or the Windows one's name where the jar has none. */
@@ -33,7 +34,7 @@ public final class NativeLoader {
     public static final String PLATFORMS = "Windows x86-64, macOS on Apple silicon and macOS x86-64";
     public static final String SWITCH = "sleep.native";
     /** The library's ABI version in the high half. */
-    public static final long SELF_TEST_ANSWER = 8L << 32;
+    public static final long SELF_TEST_ANSWER = 10L << 32;
 
     private NativeLoader() {}
 
@@ -55,6 +56,30 @@ public final class NativeLoader {
     /** {@link #supportedPlatform} for the running JVM. */
     public static boolean supportedPlatform() {
         return supportedPlatform(System.getProperty("os.name"), System.getProperty("os.arch"));
+    }
+
+    /**
+     * Why this computer cannot run the library (no build for its system, or a processor without x86-64-v3), else null.
+     * Does not load the library. The first call writes the reason to the log.
+     */
+    public static String hardwareProblem() {
+        return Hardware.PROBLEM;
+    }
+
+    private static final class Hardware {
+        static final String PROBLEM = find();
+
+        private static String find() {
+            String os = System.getProperty("os.name"), arch = System.getProperty("os.arch");
+            String problem = !supportedPlatform(os, arch) ? "there is no native library for " + os + " " + arch
+                    : "aarch64".equals(arch) ? null : cpuProblem(NativeLoader::vmOption);
+            if (problem != null) {
+                LoggerFactory.getLogger("sleep").warn("[sleep/native] switched off on this computer: {}. Off: native terrain "
+                        + "noise, native section walk, native compression, native texture blending. The game runs them in Java.",
+                        problem);
+            }
+            return problem;
+        }
     }
 
     /** True when the library is loaded and passed its self-test. The first call loads it. */

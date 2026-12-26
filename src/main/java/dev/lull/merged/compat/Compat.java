@@ -1,5 +1,8 @@
 package dev.lull.merged.compat;
 
+import dev.lull.merged.compat.core.AmbientBiomeMatchCache;
+import net.minecraftforge.event.TagsUpdatedEvent;
+import net.minecraftforge.common.MinecraftForge;
 import dev.lull.merged.compat.core.CameraShakeScanCache;
 import dev.lull.merged.compat.core.ClientLevelRelease;
 import dev.lull.merged.compat.core.ClientTickStamp;
@@ -47,6 +50,9 @@ public final class Compat {
             }
             if (mods.isLoaded("entity_texture_features")) EtfWarm.register();
             RenderFixLog.register(modBus);
+            if (mods.isLoaded("ambientsounds")) {
+               MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> AmbientBiomeMatchCache.clear());
+            }
         }
     }
 }

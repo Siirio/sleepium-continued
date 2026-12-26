@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * it and publishing its own (see SliceColumns). The counters advance exactly as in vanilla, so CacheOnce and the cell
  * caches behave the same for every column that is computed here.
  */
-@Mixin(NoiseChunk.class)
+@Mixin(value = NoiseChunk.class, priority = dev.lull.optsupport.MixinTouch.WRAPPABLE)
 public abstract class WorldgenShareSlicesMixin {
     @Shadow private int cellStartBlockX;
     @Shadow int inCellX;

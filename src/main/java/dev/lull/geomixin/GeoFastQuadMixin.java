@@ -26,9 +26,10 @@ public interface GeoFastQuadMixin {
     default void createVerticesOfQuad(GeoQuad quad, Matrix4f poseState, Vector3f normal, VertexConsumer buffer, int packedLight,
             int packedOverlay, float red, float green, float blue, float alpha) {
         if (QuadWriter.write(quad, poseState, normal, buffer, packedLight, packedOverlay, red, green, blue, alpha)) return;
+        Vector4f scratch = com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread() ? dev.lull.merged.geofast.QuadWriter.SCRATCH : new Vector4f();
         for (GeoVertex vertex : quad.vertices()) {   // GeckoLib's own body
             Vector3f position = vertex.position();
-            Vector4f at = poseState.transform(new Vector4f(position.x(), position.y(), position.z(), 1.0F));
+            Vector4f at = poseState.transform(scratch.set(position.x(), position.y(), position.z(), 1.0F));
             buffer.vertex(at.x(), at.y(), at.z(), red, green, blue, alpha, vertex.texU(), vertex.texV(), packedOverlay,
                     packedLight, normal.x(), normal.y(), normal.z());
         }

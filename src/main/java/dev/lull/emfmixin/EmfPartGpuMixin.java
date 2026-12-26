@@ -1,11 +1,13 @@
 package dev.lull.emfmixin;
 
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.At;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
 import net.minecraft.client.model.geom.ModelPart;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Pseudo;
 
 /**
@@ -21,11 +23,11 @@ public abstract class EmfPartGpuMixin {
      * @author sleepium (dev.lull)
      * @reason the part's geometry from VRAM (PartBatch) when its buffer is batched; EMF's own loop otherwise
      */
-    @Overwrite
-    public void m_104290_(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {
+    @Inject(method = "m_104290_", at = @At("HEAD"), cancellable = true)
+    private void sleep$drawFromGpu(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay, float red, float green, float blue,
+            float alpha, CallbackInfo ci) {
         List<ModelPart.Cube> cubes = ((ModelPartCubesAccessor) (Object) this).sleep$emfCubes();
         if (!cubes.isEmpty() && dev.lull.optsupport.PartBatch.capture(cubes, pose, consumer, light, overlay,
-                dev.lull.optsupport.PartBatch.packColor(red, green, blue, alpha), (dev.lull.optsupport.PartBatch.PartCompiler) (Object) this)) return;
-        for (ModelPart.Cube cube : cubes) cube.compile(pose, consumer, light, overlay, red, green, blue, alpha);
+                dev.lull.optsupport.PartBatch.packColor(red, green, blue, alpha), (dev.lull.optsupport.PartBatch.PartCompiler) (Object) this)) ci.cancel();
     }
 }

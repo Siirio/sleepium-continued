@@ -1,6 +1,5 @@
 package dev.lull.merged.compat.core;
 
-import dev.lull.merged.compat.CompatConfig;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Set;
@@ -100,7 +99,7 @@ public final class CurioPresenceCache {
 
          Set<Item> built = build(entity);
          if (built != null) {
-            boolean lasting = (built == NO_INVENTORY || CompatConfig.curiosLastingMobPresence) && !(entity instanceof Player) && !entity.level().isClientSide;
+            boolean lasting = built == NO_INVENTORY && !(entity instanceof Player) && !entity.level().isClientSide;
             holder.sleepc$storeCurioPresence(built, lasting ? noInventoryStamp : stamp);
          }
 

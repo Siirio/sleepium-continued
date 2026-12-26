@@ -344,6 +344,16 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
         if (simple.startsWith("LightScout")) on = Boolean.getBoolean("lab.lightscout");   // measurement only
         if (simple.startsWith("GenScout")) on = Boolean.getBoolean("lab.genscout");   // measurement only
         if (simple.startsWith("TrackFast")) on = Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.TrackFast");   // optsupport/TrackFast
+        // the network parts that do what Krypton does, each on its own switch and off beside a mod doing the same job
+        if (simple.startsWith("SendEntities"))
+            on = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.SendEntities")) && sleep$noneOf(PORTALS);
+        if (simple.startsWith("SendOrder"))
+            on = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.SendOrder")) && sleep$noneOf(PORTALS)
+                    && sleep$noneOf(KRYPTON) && sleep$noneOf("vmp", "c2me_notickvd", "chunksending");
+        if (simple.equals("FrameSplitterMixin"))
+            on = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.FrameSplitter")) && sleep$noneOf(KRYPTON);
+        if (simple.startsWith("NativeCipher"))
+            on = (Boolean.getBoolean("lab.opt.all") || Boolean.getBoolean("lab.opt.NativeCipher")) && sleep$noneOf(KRYPTON);
         if (simple.equals("LightTimingMixin")) on = Boolean.getBoolean("lab.lighttime");   // measurement only
         if (simple.startsWith("Scout") && simple.endsWith("Mixin"))   // measurement only, never with lab.opt.all
             on = Boolean.getBoolean("lab.scout");
@@ -424,6 +434,16 @@ public final class OptMixinPlugin implements IMixinConfigPlugin {
     /** lab.merged.<name>, unless the mod it was merged from is installed itself */
     private static boolean sleep$merged(String name, String modId) {
         return Boolean.getBoolean("lab.merged." + name) && sleep$absent(modId);
+    }
+
+    private static final String[] PORTALS = {"immersive_portals", "imm_ptl_core"};
+    /** Krypton and its ports to Forge */
+    private static final String[] KRYPTON = {"krypton", "krypton_fnp", "kryptonreforged"};
+
+    private static boolean sleep$noneOf(String... modIds) {
+        for (String id : modIds)
+            if (!sleep$absent(id)) return false;
+        return true;
     }
 
     private static boolean sleep$absent(String modId) {

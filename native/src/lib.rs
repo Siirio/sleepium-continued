@@ -2,18 +2,20 @@
 //! each returns a status that Java turns into a clear error (there is no Java path to fall back to).
 
 mod blend;
+mod cipher;
 mod density;
 mod jni;
 mod noise;
 mod sections;
 mod selftest;
 mod zlib;
+mod zstd;
 
 use jni::{Env, Object};
 use std::panic::{self, AssertUnwindSafe};
 
 /// Changes with any change to the entries. Java refuses a library that answers another one.
-const ABI_VERSION: u32 = 8;
+const ABI_VERSION: u32 = 10;
 
 fn guard<T>(fallback: T, body: impl FnOnce() -> T) -> T {
     panic::catch_unwind(AssertUnwindSafe(body)).unwrap_or(fallback)

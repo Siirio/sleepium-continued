@@ -58,7 +58,10 @@ The jar is in `build/libs`. Some mods are compiled against and never shipped, so
 Put in `libs/compat/`: MixinSquared 0.3.6-beta.1 and the mods that `src/main/java/dev/lull/merged/compat/mixin` hooks
 into (one folder there per mod).
 
+The release jar also carries two unchanged jars from `libs/bundled/`: Radium 0.15.0 and
+[Bons and Furious 1.1.4](https://github.com/BonsUnleashed/bons-and-furious/releases/tag/v1.1.4).
+
 ## License
 
-LGPL-3.0-only ([LICENSE](LICENSE), [COPYING](COPYING)). Code taken from other projects keeps its own notices, listed in
+GPL-3.0-only ([LICENSE](LICENSE), [COPYING](COPYING)). Code taken from other projects keeps its own notices, listed in
 [NOTICE.md](NOTICE.md).

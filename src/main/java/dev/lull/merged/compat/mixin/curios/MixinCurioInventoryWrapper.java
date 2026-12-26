@@ -1,5 +1,7 @@
 package dev.lull.merged.compat.mixin.curios;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import dev.lull.merged.compat.CompatConfig;
 import dev.lull.merged.compat.core.CurioPresenceCache;
 import java.util.Map;
@@ -18,22 +20,23 @@ import top.theillusivec4.curios.common.capability.CurioInventoryCapability.Curio
 
 @Mixin(
    value = {CurioInventoryWrapper.class},
-   remap = false
+   remap = false,
+   priority = 1100
 )
 public abstract class MixinCurioInventoryWrapper implements ICuriosItemHandler {
-   @Inject(
+   @WrapMethod(
       method = {"findFirstCurio(Lnet/minecraft/world/item/Item;)Ljava/util/Optional;"},
-      at = {@At("HEAD")},
-      cancellable = true,
       require = 0
    )
-   private void sleepc$fastFindFirstMiss(Item item, CallbackInfoReturnable<Optional<SlotResult>> cir) {
+   private Optional<SlotResult> sleepc$fastFindFirstMiss(Item item, Operation<Optional<SlotResult>> original) {
       if (CompatConfig.curiosFastFindFirstMiss) {
          LivingEntity wearer = this.getWearer();
          if (wearer != null && !CurioPresenceCache.mayHaveEquipped(wearer, item)) {
-            cir.setReturnValue(Optional.empty());
+            return Optional.empty();
          }
       }
+
+      return original.call(item);
    }
 
    @Inject(

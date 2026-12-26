@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 /**
  * sleepium-native-blend.mixins.json: animated-texture frame blending of GeckoLib and KnightLib in Rust. On by default,
- * -Dlab.native.blend=false switches it off. With the mod installed and the switch on there is no Java fallback: an
- * unusable library stops the game (NativeLoader.require). Decided once, at startup.
+ * -Dlab.native.blend=false switches it off. On a computer the library is not built for, left out; else with the mod
+ * installed and the switch on an unusable library stops the game (NativeLoader.require). Decided once, at startup.
  */
 public final class BlendMixinPlugin implements IMixinConfigPlugin {
     @Override
@@ -22,6 +22,7 @@ public final class BlendMixinPlugin implements IMixinConfigPlugin {
         String mod = mixinClassName.endsWith("GeckoBlendMixin") ? "geckolib" : "knightlib";
         LoadingModList mods = LoadingModList.get();
         if (mods == null || mods.getModFileById(mod) == null) return false;
+        if (NativeLoader.hardwareProblem() != null) return false;
         NativeLoader.require("native texture blending for " + mod + " (-Dlab.native.blend=false switches it off)");
         return true;
     }

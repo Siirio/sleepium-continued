@@ -1,23 +1,36 @@
 package dev.lull.merged.ferritecore;
 
 import com.google.common.collect.ForwardingTable;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableTable;
 import com.google.common.collect.Table;
 import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenCustomHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Collection;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 /**
  * One block's states in a mixed-radix array: a state's neighbour is an index step away. Vanilla keeps a table of all
- * neighbours in every state; here a block keeps one array and a state keeps its index. The idea of FerriteCore's FastMap
- * (MIT, Copyright (c) 2020 malte0811, see LICENSE beside this file), written anew.
+ * neighbours in every state; here a block keeps one array and a state keeps its index. The same index gives the state's
+ * own property values ({@link StateMaps}). The idea of FerriteCore's FastMap (MIT, Copyright (c) 2020 malte0811, see
+ * LICENSE beside this file), written anew.
  */
 public final class NeighborTables<K, V, S> {
-    /** property -> (value -> its digit), one per property instance, shared by every block that has it */
-    private static final Map<Object, Object2IntMap<?>> DIGITS = new Reference2ObjectOpenHashMap<>();
+    /** one per property instance, shared by every block that has it */
+    private static final Map<Object, Column<?>> COLUMNS = new Reference2ObjectOpenHashMap<>();
+    /**
+     * The first blocks with a set of properties give each state a view of its values; later ones have the states share
+     * full maps ({@link Shared}), which from about this many blocks cost less than a view per state and read as fast as
+     * vanilla's.
+     */
+    static final int VIEW_BLOCKS = 3;
+    /** property instances of a block, in order -> blocks built with them */
+    private static final Object2IntOpenCustomHashMap<Object[]> BLOCKS = new Object2IntOpenCustomHashMap<>(IdentityArrays.STRATEGY);
     /** the block whose states this thread is filling: StateDefinition calls once per state, in a row */
     private static final ThreadLocal<Filling> FILLING = new ThreadLocal<>();
 
@@ -33,12 +46,18 @@ public final class NeighborTables<K, V, S> {
         }
     }
 
+    /** a property's values and the digit of each, both in the property's own order */
+    private record Column<V>(Object2IntMap<V> digits, Object[] values) {}
+
     private final K[] properties;
     private final Object2IntMap<V>[] digits;
+    private final Object[][] values;
     private final int[] strides;
     private final Object[] states;
+    private boolean viewMaps;
 
-    private NeighborTables(K[] properties, Object2IntMap<V>[] digits, int[] strides, Object[] states) {
+    private NeighborTables(K[] properties, Object2IntMap<V>[] digits, Object[][] values, int[] strides, Object[] states) {
+        this.values = values;
         this.properties = properties;
         this.digits = digits;
         this.strides = strides;
@@ -70,32 +89,42 @@ public final class NeighborTables<K, V, S> {
         K[] properties = (K[]) first.keySet().toArray();
         Object2IntMap<V>[] digits = (Object2IntMap<V>[]) new Object2IntMap<?>[properties.length];
         int[] strides = new int[properties.length];
+        Object[][] values = new Object[properties.length][];
         long size = 1;
         for (int i = 0; i < properties.length; i++) {
-            digits[i] = digitsOf(properties[i], valuesOf);
+            Column<V> column = columnOf(properties[i], valuesOf);
+            digits[i] = column.digits();
+            values[i] = column.values();
             strides[i] = (int) size;
             size *= digits[i].size();
             if (size > states.size()) return null;
         }
         if (size != states.size()) return null;
-        NeighborTables<K, V, S> block = new NeighborTables<>(properties, digits, strides, new Object[(int) size]);
+        NeighborTables<K, V, S> block = new NeighborTables<>(properties, digits, values, strides, new Object[(int) size]);
         for (Map.Entry<? extends Map<K, V>, S> state : states.entrySet()) {
             int index = block.indexOf(state.getKey());
             if (index < 0) return null;
             block.states[index] = state.getValue();
         }
+        // one property: a shared one-entry map is as small as a view
+        block.viewMaps = properties.length > 1 && blocksBefore(properties) < VIEW_BLOCKS;
         return block;
     }
 
-    @SuppressWarnings("unchecked") // the digits of a property are always built from that property's own values
-    private static synchronized <K, V> Object2IntMap<V> digitsOf(K property, Function<K, ? extends Collection<? extends V>> valuesOf) {
-        Object2IntMap<V> known = (Object2IntMap<V>) DIGITS.get(property);
+    private static synchronized int blocksBefore(Object[] properties) {
+        return BLOCKS.addTo(properties, 1);
+    }
+
+    @SuppressWarnings("unchecked") // the column of a property is always built from that property's own values
+    private static synchronized <K, V> Column<V> columnOf(K property, Function<K, ? extends Collection<? extends V>> valuesOf) {
+        Column<V> known = (Column<V>) COLUMNS.get(property);
         if (known != null) return known;
-        Object2IntLinkedOpenHashMap<V> made = new Object2IntLinkedOpenHashMap<>();
-        made.defaultReturnValue(-1);
-        for (V value : valuesOf.apply(property)) made.putIfAbsent(value, made.size());
-        made.trim();
-        DIGITS.put(property, made);
+        Object2IntLinkedOpenHashMap<V> digits = new Object2IntLinkedOpenHashMap<>();
+        digits.defaultReturnValue(-1);
+        for (V value : valuesOf.apply(property)) digits.putIfAbsent(value, digits.size());
+        digits.trim();
+        Column<V> made = new Column<>(digits, digits.keySet().toArray());
+        COLUMNS.put(property, made);
         return made;
     }
 
@@ -128,8 +157,12 @@ public final class NeighborTables<K, V, S> {
         return step == 0 ? null : (S) states[index + step * strides[i]];
     }
 
-    /** what a state holds in place of vanilla's table; {@code get} is setValue's path, the rest is built when asked */
-    private final class View extends ForwardingTable<K, V, S> {
+    /**
+     * What a state holds in place of vanilla's table; {@code get(property, value)} is setValue's path, the rest is built
+     * when asked. It is also what the state's {@link StateMaps value map} reads: {@code apply} is the state's own value,
+     * {@code getAsInt} the number of properties, {@code get()} a full copy of the map.
+     */
+    final class View extends ForwardingTable<K, V, S> implements Function<Object, Object>, IntSupplier, Supplier<Object> {
         private final int index;
 
         private View(int index) {
@@ -139,6 +172,39 @@ public final class NeighborTables<K, V, S> {
         @Override
         public S get(Object property, Object value) {
             return neighbor(index, property, value);
+        }
+
+        @Override
+        public Object apply(Object property) {
+            int i = position(property);
+            return i < 0 ? null : value(i);
+        }
+
+        @Override
+        public int getAsInt() {
+            return properties.length;
+        }
+
+        @Override
+        public Object get() {
+            ImmutableMap.Builder<Object, Object> copy = ImmutableMap.builderWithExpectedSize(properties.length);
+            for (int i = 0; i < properties.length; i++) copy.put(properties[i], value(i));
+            return copy.build();
+        }
+
+        private Object value(int i) {
+            return values[i][index / strides[i] % values[i].length];
+        }
+
+        /** whether a view may stand for this map: same key and value objects in the same order */
+        boolean standsFor(Map<?, ?> own) {
+            if (!viewMaps || own.size() != properties.length) return false;
+            int i = 0;
+            for (Map.Entry<?, ?> entry : own.entrySet()) {
+                if (entry.getKey() != properties[i] || entry.getValue() != value(i)) return false;
+                i++;
+            }
+            return true;
         }
 
         @Override

@@ -22,8 +22,14 @@ public final class LionfishFluidWalk {
    private LionfishFluidWalk() {
    }
 
+   /** A walk can answer at all: a living entity not moving up, with a listener. */
+   public static boolean applies(Entity self, Vec3 original) {
+      return self instanceof LivingEntity && !(original.y > 0.0) && LionfishEventProbe.hasListeners(LISTENERS);
+   }
+
    public static Vec3 collide(Entity self, Vec3 original) {
-      if (self instanceof LivingEntity entity && !(original.y > 0.0) && LionfishEventProbe.hasListeners(LISTENERS)) {
+      if (applies(self, original)) {
+         LivingEntity entity = (LivingEntity)self;
          Level level = entity.level();
          BlockPos source = entity.blockPosition();
          int sourceX = source.getX();

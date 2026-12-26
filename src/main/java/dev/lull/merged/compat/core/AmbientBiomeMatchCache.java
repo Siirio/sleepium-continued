@@ -12,6 +12,10 @@ public final class AmbientBiomeMatchCache {
    private AmbientBiomeMatchCache() {
    }
 
+   public static void clear() {
+      MATCHES.clear();
+   }
+
    public static Boolean get(Object conditions, Holder<Biome> biome) {
       Map<Holder<Biome>, Boolean> perBiome = MATCHES.get(conditions);
       return perBiome == null ? null : perBiome.get(biome);

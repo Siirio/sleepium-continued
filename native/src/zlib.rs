@@ -58,7 +58,7 @@ pub fn decompress(input: &[u8], output: &mut [u8]) -> i32 {
 /// # Safety
 /// `env` is the current call's environment; the buffers are live direct buffers or null that only this thread
 /// touches during the call.
-unsafe fn buffers<'a>(
+pub(crate) unsafe fn buffers<'a>(
     env: Env,
     source: Object,
     source_len: i32,

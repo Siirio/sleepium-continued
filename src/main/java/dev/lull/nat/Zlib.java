@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.zip.DataFormatException;
 import java.util.zip.ZipException;
 
@@ -23,7 +24,10 @@ public final class Zlib {
     private static final int LARGEST = 1 << 28;
 
     private static final ThreadLocal<ByteBuffer[]> BUFFERS = ThreadLocal.withInitial(
-            () -> new ByteBuffer[] {ByteBuffer.allocateDirect(1 << 16), ByteBuffer.allocateDirect(1 << 16)});
+            () -> {
+                BufferCounts.ZLIB.add(2L << 16);
+                return new ByteBuffer[] {ByteBuffer.allocateDirect(1 << 16), ByteBuffer.allocateDirect(1 << 16)};
+            });
 
     private Zlib() {}
 
@@ -36,7 +40,10 @@ public final class Zlib {
         ByteBuffer[] kept = BUFFERS.get();
         if (kept[which].capacity() >= size) return kept[which];
         ByteBuffer larger = ByteBuffer.allocateDirect(Math.max(size, size <= KEPT / 2 ? size * 2 : size));
-        if (larger.capacity() <= KEPT) kept[which] = larger;
+        if (larger.capacity() <= KEPT) {
+            BufferCounts.ZLIB.add(larger.capacity() - kept[which].capacity());
+            kept[which] = larger;
+        }
         return larger;
     }
 
@@ -76,7 +83,10 @@ public final class Zlib {
         NativeStats.count(NativeStats.Kernel.INFLATE);
         int result = inflateRaw(input, compressed.length, output, target.length);
         if (result == CORRUPT) throw new DataFormatException("damaged zlib stream of " + compressed.length + " bytes");
-        output.get(0, target);
+        // on success the buffer past the result still holds the last call's bytes; the other codes leave it clean
+        int filled = result >= 0 ? result : target.length;
+        output.get(0, target, 0, filled);
+        Arrays.fill(target, filled, target.length, (byte) 0);
     }
 
     /** A whole stream of unknown inflated size. */

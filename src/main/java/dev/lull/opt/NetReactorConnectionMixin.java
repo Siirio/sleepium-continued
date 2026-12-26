@@ -1,9 +1,8 @@
 package dev.lull.opt;
 
+import dev.lull.net.NetFlushGate;
 import dev.lull.net.NetReactor;
 import io.netty.channel.Channel;
-import io.netty.channel.ChannelFuture;
-import io.netty.channel.ChannelFutureListener;
 import java.util.ArrayList;
 import javax.annotation.Nullable;
 import net.minecraft.network.Connection;
@@ -12,10 +11,7 @@ import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
-import org.slf4j.Logger;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,14 +26,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 1.20.1: the protocol is not switched by the listener (1.21.1's setupOutboundProtocol) but per packet - sendPacket
  * compares the packet's protocol with the channel's and doSendPacket switches on the event loop - and every write is a
  * writeAndFlush. So a packet is batched when it and the channel are both in PLAY on the server's side; any other packet
- * first schedules the pending batch (it cannot overtake it) and then goes as in vanilla. The drain writes the batch
- * without flushing (vanilla's doSendPacket, write instead of writeAndFlush) and flushes once.
+ * first schedules the pending batch (it cannot overtake it) and then goes as in vanilla.
+ * <p>
+ * Nothing is overwritten, so this stands beside Fabric API and other mods hooking Connection: the hook into sendPacket
+ * comes after its packet count (their "packet sent" hooks have run), and the drain calls vanilla's own doSendPacket per
+ * packet with a {@link NetFlushGate} holding its flushes, then flushes once.
  */
 @Mixin(Connection.class)
 public abstract class NetReactorConnectionMixin implements NetReactor.Batched {
-    @Shadow @Final private static Logger LOGGER;
     @Shadow private Channel channel;
-    @Shadow private int sentPackets;
 
     @Shadow
     private void doSendPacket(Packet<?> packet, @Nullable PacketSendListener sendListener, ConnectionProtocol newProtocol, ConnectionProtocol currentProtocol) {
@@ -58,62 +55,50 @@ public abstract class NetReactorConnectionMixin implements NetReactor.Batched {
     /** a drain task is queued on the event loop; dirty: on the server thread's list of connections to flush */
     @Unique private boolean sleep$scheduled, sleep$dirty;
     @Unique private final Runnable sleep$drainTask = this::sleep$drain;
+    @Unique private final NetFlushGate sleep$gate = new NetFlushGate();
 
     /**
-     * @author probe
-     * @reason NetReactor: server-thread sends in PLAY are batched per connection (one netty task and one flush per batch)
+     * A send from off the event loop, before vanilla hands it to netty: taken into the batch (cancelled here), or left
+     * to vanilla behind a scheduled batch.
      */
-    @Overwrite
-    private void sendPacket(Packet<?> packet, @Nullable PacketSendListener sendListener) {
-        ConnectionProtocol packetProtocol = ConnectionProtocol.getProtocolForPacket(packet);
-        ConnectionProtocol current = this.getCurrentProtocol();
-        this.sentPackets++;
-        if (current != packetProtocol) {   // vanilla: the switch happens in doSendPacket; reads wait for it
-            if (packetProtocol == null) throw new IllegalStateException("Encountered packet without set protocol: " + packet);
-            LOGGER.debug("Disabled auto read");
-            this.channel.config().setAutoRead(false);
-        }
-        if (this.channel.eventLoop().inEventLoop()) {
-            this.doSendPacket(packet, sendListener, packetProtocol, current);
+    @Inject(method = "sendPacket", cancellable = true, require = 0,   // (another mod on that call: no batching, no load error)
+            at = @At(value = "INVOKE", target = "Lio/netty/channel/Channel;eventLoop()Lio/netty/channel/EventLoop;", ordinal = 0, remap = false))
+    private void sleep$batch(Packet<?> packet, @Nullable PacketSendListener sendListener, CallbackInfo ci) {
+        if (this.getSending() != PacketFlow.CLIENTBOUND || this.channel.eventLoop().inEventLoop()) return;
+        if (ConnectionProtocol.getProtocolForPacket(packet) != ConnectionProtocol.PLAY || this.getCurrentProtocol() != ConnectionProtocol.PLAY) {
+            this.sleep$flush();   // a packet of another protocol (a switch): what is batched leaves before it
             return;
         }
-        if (this.getSending() == PacketFlow.CLIENTBOUND) {
-            if (packetProtocol == ConnectionProtocol.PLAY && current == ConnectionProtocol.PLAY) {
-                Object entry = sendListener == null ? packet : new NetReactor.WithListener(packet, sendListener);
-                if (NetReactor.batching()) {
-                    boolean full, mark;
-                    synchronized (this.sleep$lock) {
-                        this.sleep$filling.add(entry);
-                        full = !NetReactor.flushLater && this.sleep$filling.size() >= NetReactor.MAX_BATCH && !this.sleep$scheduled;
-                        mark = !this.sleep$dirty;
-                        this.sleep$dirty = true;
-                    }
-                    NetReactor.BATCHED.increment();
-                    if (full) {
-                        NetReactor.EARLY.increment();
-                        this.sleep$flush();
-                    } else if (mark) {
-                        NetReactor.markDirty(this);
-                    }
-                    return;
-                }
-                // another thread: behind a pending batch (never ahead of it), else straight to netty as in vanilla
-                boolean joined;
-                synchronized (this.sleep$lock) {
-                    joined = !this.sleep$filling.isEmpty() || this.sleep$scheduled;
-                    if (joined) this.sleep$filling.add(entry);
-                }
-                if (joined) {
-                    NetReactor.OTHER_THREAD.increment();
-                    NetReactor.BATCHED.increment();
-                    this.sleep$flush();
-                    return;
-                }
-            } else {
-                this.sleep$flush();   // a packet of another protocol (a switch): what is batched leaves before it
+        if (NetReactor.batching()) {
+            boolean full, mark;
+            synchronized (this.sleep$lock) {
+                this.sleep$filling.add(sendListener == null ? packet : new NetReactor.WithListener(packet, sendListener));
+                full = !NetReactor.flushLater && this.sleep$filling.size() >= NetReactor.MAX_BATCH && !this.sleep$scheduled;
+                mark = !this.sleep$dirty;
+                this.sleep$dirty = true;
             }
+            NetReactor.BATCHED.increment();
+            if (full) {
+                NetReactor.EARLY.increment();
+                this.sleep$flush();
+            } else if (mark) {
+                NetReactor.markDirty(this);
+            }
+            ci.cancel();
+            return;
         }
-        this.channel.eventLoop().execute(() -> this.doSendPacket(packet, sendListener, packetProtocol, current));
+        // another thread: behind a pending batch (never ahead of it), else straight to netty as in vanilla
+        boolean joined;
+        synchronized (this.sleep$lock) {
+            joined = !this.sleep$filling.isEmpty() || this.sleep$scheduled;
+            if (joined) this.sleep$filling.add(sendListener == null ? packet : new NetReactor.WithListener(packet, sendListener));
+        }
+        if (joined) {
+            NetReactor.OTHER_THREAD.increment();
+            NetReactor.BATCHED.increment();
+            this.sleep$flush();
+            ci.cancel();
+        }
     }
 
     @Override
@@ -137,32 +122,24 @@ public abstract class NetReactorConnectionMixin implements NetReactor.Batched {
             this.sleep$draining = list;
             this.sleep$scheduled = false;
         }
-        for (int i = 0, n = list.size(); i < n; i++) {
-            Object o = list.get(i);
-            if (o instanceof NetReactor.WithListener w) this.sleep$write(w.packet(), w.listener());
-            else this.sleep$write((Packet<?>) o, null);
-        }
-        list.clear();
-        this.channel.flush();
-    }
-
-    /** vanilla's doSendPacket for a packet of the channel's own protocol (no switch), without the flush */
-    @Unique
-    private void sleep$write(Packet<?> packet, @Nullable PacketSendListener sendListener) {
-        java.util.function.BiConsumer<Object, Object> netOut = dev.lull.Probes.netOut;
-        if (netOut != null) netOut.accept(this, packet);   // (the batch drain writes without doSendPacket)
-        ChannelFuture f = this.channel.write(packet);
-        if (sendListener != null) {
-            f.addListener(r -> {
-                if (r.isSuccess()) {
-                    sendListener.onSuccess();
-                } else {
-                    Packet<?> other = sendListener.onFailure();
-                    if (other != null) this.channel.writeAndFlush(other).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
+        Channel ch = this.channel;
+        if (ch.pipeline().context(this.sleep$gate) == null) ch.pipeline().addLast(NetFlushGate.NAME, this.sleep$gate);
+        this.sleep$gate.hold = true;
+        try {
+            for (int i = 0, n = list.size(); i < n; i++) {
+                Object o = list.get(i);
+                try {   // vanilla runs each send as its own task: a hook that throws on one packet loses that one only
+                    if (o instanceof NetReactor.WithListener w) this.doSendPacket(w.packet(), w.listener(), ConnectionProtocol.PLAY, ConnectionProtocol.PLAY);
+                    else this.doSendPacket((Packet<?>) o, null, ConnectionProtocol.PLAY, ConnectionProtocol.PLAY);
+                } catch (RuntimeException e) {
+                    com.mojang.logging.LogUtils.getLogger().error("[sleep/net] a packet could not be sent: {}", o.getClass().getName(), e);
                 }
-            });
+            }
+        } finally {
+            this.sleep$gate.hold = false;
+            list.clear();
+            ch.flush();
         }
-        f.addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
     }
 
     /** the connection's tick (it flushes the channel itself) is a flush point (1.20.1 has no flushChannel) */

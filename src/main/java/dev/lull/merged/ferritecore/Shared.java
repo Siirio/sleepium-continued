@@ -10,7 +10,8 @@ import java.util.Map;
 /**
  * One instance for the equal immutable data of many block states. Two property maps are the same here only with the same
  * key and value objects in the same order, so whoever reads the shared one sees exactly what its own map held. Blocks
- * with the same properties (stairs, slabs, fences...) then share one map per combination.
+ * with the same properties (stairs, slabs, fences...) then share one map per combination; which states get a shared map
+ * and which a view is {@link StateMaps}'s choice.
  */
 public final class Shared {
     private static final ObjectOpenCustomHashSet<Map<?, ?>> MAPS = new ObjectOpenCustomHashSet<>(new Hash.Strategy<Map<?, ?>>() {

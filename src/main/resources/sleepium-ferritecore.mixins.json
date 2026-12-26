@@ -7,8 +7,10 @@
   "refmap": "sleepium.refmap.json",
   "mixins": [
     "FerriteStateMixin",
+    "FerriteStateDefinitionMixin",
     "FerriteFaceSturdyMixin",
-    "FerriteShapeMixin"
+    "FerriteShapeMixin",
+    "FerriteModernFixWarningMixin"
   ],
   "client": [
     "FerriteKeyValueConditionMixin",

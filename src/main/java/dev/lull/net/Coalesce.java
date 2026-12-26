@@ -29,6 +29,12 @@ public final class Coalesce {
     public static final int RAW_LIMIT = Integer.getInteger("lab.net.coalesceRawLimit", 8192);
     /** a container is closed early past this many bytes (bounds memory and the decoder's output) */
     public static final int MAX_PENDING = 1 << 20;
+    /**
+     * -Dlab.net.zstd=true on the server: its containers are zstd (flag 2, {@link ZstdStream}) for a client that
+     * registered {@link BulkPayloads#ZSTD}; every other client keeps the deflate containers. Off by default: not yet
+     * measured against deflate.
+     */
+    public static final boolean ZSTD = Boolean.getBoolean("lab.net.zstd");
     static final byte[] MAGIC = {(byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, 'p', 'r', 'o', 'b', 'e', '-', 'z', '1'};
     static final String SERVER_HANDLER = "probe_coalesce", CLIENT_HANDLER = "probe_uncoalesce";
 
@@ -49,7 +55,8 @@ public final class Coalesce {
         ch.eventLoop().execute(() -> {
             var pipe = ch.pipeline();
             if (pipe.get(SERVER_HANDLER) != null || pipe.get("prepender") == null) return;
-            CoalesceEncoder enc = new CoalesceEncoder();
+            boolean zstd = ZSTD && BulkPayloads.ZSTD != null && BulkPayloads.ZSTD.isRemotePresent(p.connection.connection);
+            CoalesceEncoder enc = new CoalesceEncoder(zstd ? ZstdStream.compressor() : null);
             pipe.addBefore("prepender", SERVER_HANDLER, enc);
             ByteBuf m = ch.alloc().buffer(MAGIC.length + 1);
             writeVarInt(m, MAGIC.length);

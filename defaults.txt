@@ -103,10 +103,13 @@
 -Dlab.opt.ForgeBusMixin=true
 # the decoupled server's exact parts (notes/92): a block action answered at the hand-over after its handler instead of
 # one tick later, players pinged from a timer through a stall of the server thread longer than 10 s
+-Dlab.opt.FriendlyWriteMixin=true
 -Dlab.opt.EarlyAnswers=true
 -Dlab.opt.StallHeartbeat=true
 -Dlab.opt.NetBulk=true
 -Dlab.opt.NetCoalesce=true
+# zstd containers between a Sleepium server and Sleepium clients: off until measured; turn on with -Dlab.net.zstd=true on the server
+-Dlab.net.zstd=false
 -Dlab.opt.NetLagMixin=true
 -Dlab.opt.NetReactor=true
 -Dlab.opt.NetReactorConnectionMixin=true
@@ -114,6 +117,14 @@
 -Dlab.opt.NetReactorWaitMixin=true
 # NetReactor's hand-overs at the end of tickChildren only (vanilla's flush point), on a pool thread (notes/91)
 -Dlab.opt.NetFlushLater=true
+# a chunk sent to a player looks only at that chunk's entities
+-Dlab.opt.SendEntities=true
+# chunks once, nearest first, as far as the client renders
+-Dlab.opt.SendOrder=true
+# incoming frames as slices of the received bytes
+-Dlab.opt.FrameSplitter=true
+# online-mode encryption with the processor's AES instructions (Java's cipher where they are missing)
+-Dlab.opt.NativeCipher=true
 -Dlab.opt.OverworldFogMixin=true
 -Dlab.opt.ParallelEntitiesMixin=true
 -Dlab.opt.ParallelReloadMixin=true

@@ -92,6 +92,7 @@ repositories {
     }
 }
 
+def bundledBons = file('libs/bundled/sleepium/bundled/bons_and_furious/1.1.4/bons_and_furious-1.1.4.jar')
 dependencies { unitLogging 'org.slf4j:slf4j-api:2.0.9' }
 tasks.register('unitBench', JavaExec) {
     classpath = configurations.unitLogging + sourceSets.unit.runtimeClasspath
@@ -231,6 +232,10 @@ dependencies {
     if (bundledRadium.exists()) {
         jarJar('sleepium.bundled:radium') { version { strictly '[0.15.0,0.16)'; prefer '0.15.0' } }
     }
+    // Bons and Furious (GPL-3.0, NOTICE.md), unchanged inside the jar: the released 1.1.4 jar from its GitHub releases.
+    // Not optional: the mod's license and the Forge range above assume it, so a build without the jar fails
+    if (!bundledBons.exists()) throw new GradleException("missing ${bundledBons}: download it from https://github.com/BonsUnleashed/bons-and-furious/releases/tag/v1.1.4")
+    jarJar('sleepium.bundled:bons_and_furious') { version { strictly '[1.1.4,1.2)'; prefer '1.1.4' } }
     compileOnly "software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckolib_version}"
     // mclib: GeckoLib 4.8.4's Molang tree (it ships the jar inside, jar-in-jar), for MolangJit
     compileOnly 'com.eliotlash.mclib:mclib:20'

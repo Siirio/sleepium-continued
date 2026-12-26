@@ -10,6 +10,7 @@ crate-type = ["cdylib"]
 [dependencies]
 # zlib in Rust (Zlib license), no C compiler needed; "c-allocator" uses the statically linked C runtime's
 zlib-rs = { version = "0.6.9", default-features = false, features = ["std", "c-allocator"] }
+zstd-safe = { version = "7.2.4", default-features = false, features = ["std"] }
 
 [profile.release]
 opt-level = 3

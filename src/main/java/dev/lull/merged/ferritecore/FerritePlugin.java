@@ -38,7 +38,8 @@ public final class FerritePlugin implements IMixinConfigPlugin {
         LoadingModList mods = LoadingModList.get();
         if (mods != null && mods.getModFileById("ferritecore") != null) return false;
         return switch (mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1)) {
-            case "FerriteStateMixin" -> Switches.NEIGHBORS || Switches.PROPERTY_MAPS;
+            case "FerriteStateMixin", "FerriteModernFixWarningMixin" -> Switches.NEIGHBORS || Switches.PROPERTY_MAPS;
+            case "FerriteStateDefinitionMixin" -> Switches.NEIGHBORS;
             case "FerriteFaceSturdyMixin" -> Switches.on("facesturdy");
             case "FerriteKeyValueConditionMixin", "FerriteAndConditionMixin", "FerriteOrConditionMixin" -> Switches.on("predicates");
             case "FerriteMultiPartBuilderMixin", "FerriteMultiPartLockMixin" -> Switches.on("multipart");

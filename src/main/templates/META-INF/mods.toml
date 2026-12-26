@@ -8,7 +8,7 @@ modId = "${mod_id}"
 version = "${mod_version}"
 displayName = "${mod_name}"
 displayURL = "https://github.com/Siirio/sleepium-continued"
-credits = "Sleepium by ha7gawa, LGPL-3.0-only: https://github.com/ha7gawa/sleepium. All sources and licenses: NOTICE.md in this jar."
+credits = "Sleepium by ha7gawa, LGPL-3.0-only: https://github.com/ha7gawa/sleepium. Bundles Bons and Furious by BonsUnleashed, GPL-3.0-only. All sources and licenses: NOTICE.md in this jar."
 authors = "${mod_authors}"
 description = '''
 UNOFFICIAL continuation of Sleepium by ha7gawa. Not made or supported by the original author.

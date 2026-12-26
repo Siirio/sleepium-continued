@@ -7,7 +7,11 @@ out/
 compile.log
 build.log
 run-client/
-libs/
+libs/**
+# the bundled jars stay out; their Maven descriptors are in, the build reads them
+!libs/**/
+!libs/bundled/**/*.pom
+!libs/bundled/**/maven-metadata.xml
 backups/
 
 logs/

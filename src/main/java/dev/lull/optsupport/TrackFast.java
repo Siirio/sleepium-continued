@@ -7,12 +7,13 @@ import java.util.concurrent.atomic.LongAdder;
  * 1.21.1 lab-pipe port, notes/91): vanilla's TrackedEntity.updatePlayer(player) runs for every tracked entity on every
  * movement packet a player sends (ChunkMap.move: O(entities) per packet, O(players x entities) a tick) and for every
  * player when an entity changes section; each call builds two Vec3 and walks the entity's passengers through a stream
- * (getEffectiveRange) before it looks at the distance. Here the distance comes first against an upper bound of
+ * (getEffectiveRange) before it looks at the distance. Here the range lookup looks at the distance first, against an upper bound of
  * vanilla's range - min(effective range, the server's view distance x 16) is at most view distance x 16 - so a pair
  * beyond it gets vanilla's answer (not seen) without the range; a pair inside it gets the range without the stream when
  * the entity carries no passengers (the field vanilla's stream walks is empty and the class keeps Entity's
  * getIndirectPassengers). Same doubles, same decisions, same seenBy changes and pairing packets in the same order.
- * Gives way (MixinYield) when another mod's mixin changes updatePlayer (Steam 'n' Rails' conductor possession).
+ * Only the range lookup is redirected: gives way (MixinYield) when another mod's mixin redirects that call or
+ * overwrites updatePlayer.
  * {@code -Dlab.opt.TrackFastVerify=true}: every pair also through vanilla's expression, mismatches counted and logged.
  */
 public final class TrackFast {

@@ -21,6 +21,8 @@ import java.util.zip.Deflater;
  */
 final class CoalesceEncoder extends ChannelOutboundHandlerAdapter {
     volatile boolean on;
+    /** null: deflate */
+    private final ZstdStream zstd;
     private final Deflater deflater = new Deflater(Coalesce.LEVEL);
     private ByteBuf pending;
     private final ArrayList<ChannelPromise> promises = new ArrayList<>();
@@ -30,6 +32,10 @@ final class CoalesceEncoder extends ChannelOutboundHandlerAdapter {
     private long need;
     /** a length prefix being read across buffers: its value so far and the next shift (0: not inside a prefix) */
     private int prefix, shift;
+
+    CoalesceEncoder(ZstdStream zstd) {
+        this.zstd = zstd;
+    }
 
     private boolean boundary() {
         return need == 0 && shift == 0;
@@ -94,18 +100,11 @@ final class CoalesceEncoder extends ChannelOutboundHandlerAdapter {
 
     private void flushPending(ChannelHandlerContext ctx) {
         if (pending == null || !pending.isReadable()) return;
-        ByteBuf body = ctx.alloc().buffer(pending.readableBytes() / 2 + 64);
-        ByteBuffer in = pending.nioBuffer();
-        deflater.setInput(in);
-        int k;
-        do {   // SYNC_FLUSH: everything so far is decodable; call again while the scratch came back full
-            k = deflater.deflate(scratch, 0, scratch.length, Deflater.SYNC_FLUSH);
-            body.writeBytes(scratch, 0, k);
-        } while (k == scratch.length || in.hasRemaining());
+        ByteBuf body = zstd != null ? zstd.compress(ctx.alloc(), pending) : deflate(ctx);
         pending.clear();
         ByteBuf head = ctx.alloc().buffer(6);
         Coalesce.writeVarInt(head, body.readableBytes() + 1);
-        head.writeByte(1);
+        head.writeByte(zstd != null ? 2 : 1);
         Coalesce.WIRE_BYTES.add(head.readableBytes() + body.readableBytes());
         Coalesce.CONTAINERS.increment();
         ctx.write(head);
@@ -123,6 +122,18 @@ final class CoalesceEncoder extends ChannelOutboundHandlerAdapter {
         });
     }
 
+    private ByteBuf deflate(ChannelHandlerContext ctx) {
+        ByteBuf body = ctx.alloc().buffer(pending.readableBytes() / 2 + 64);
+        ByteBuffer in = pending.nioBuffer();
+        deflater.setInput(in);
+        int k;
+        do {   // SYNC_FLUSH: everything so far is decodable; call again while the scratch came back full
+            k = deflater.deflate(scratch, 0, scratch.length, Deflater.SYNC_FLUSH);
+            body.writeBytes(scratch, 0, k);
+        } while (k == scratch.length || in.hasRemaining());
+        return body;
+    }
+
     @Override
     public void handlerRemoved(ChannelHandlerContext ctx) {
         if (pending != null) {
@@ -130,5 +141,6 @@ final class CoalesceEncoder extends ChannelOutboundHandlerAdapter {
             pending = null;
         }
         deflater.end();
+        if (zstd != null) zstd.close();
     }
 }

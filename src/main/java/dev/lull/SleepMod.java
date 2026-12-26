@@ -29,12 +29,11 @@ public final class SleepMod {
                     net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
                     dev.lull.optsupport.adaptive.JEMConfig.SPEC, "sleepium-adaptive-client.toml");
         }
-        // the native layer has no Java fallback: switched on, on a platform with a library, it works or the game stops here with the
-        // reason; on another platform the hooks are not installed (NativeMixinPlugin) and nothing needs the library
-        if (Boolean.getBoolean("lab.native.noise") || Boolean.getBoolean("lab.native.sections")) {
-            if (dev.lull.nat.NativeLoader.supportedPlatform()) dev.lull.nat.NativeLoader.require("the enabled native switches");
-            else LOGGER.info("sleep: native switches are on but this platform has no library ({} {}): the native hooks are skipped",
-                    System.getProperty("os.name"), System.getProperty("os.arch"));
+        // on a computer the library is built for it works or the game stops here with the reason; on any other the hooks are
+        // not installed (NativeMixinPlugin) and hardwareProblem has said so in the log
+        if ((Boolean.getBoolean("lab.native.noise") || Boolean.getBoolean("lab.native.sections"))
+                && dev.lull.nat.NativeLoader.hardwareProblem() == null) {
+            dev.lull.nat.NativeLoader.require("the enabled native switches");
         }
         IEventBus gameBus = MinecraftForge.EVENT_BUS;
         dev.lull.merged.compat.Compat.init(net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus());

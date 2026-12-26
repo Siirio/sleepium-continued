@@ -223,6 +223,20 @@ public final class ShaderPipeline {
 
     private static boolean otherModWarned;
 
+    private static boolean unsupportedWarned;
+
+    /**
+     * The OpenGL version of this computer when it is too old for the pipeline, else null (also with another shader mod,
+     * which runs the packs itself). Needed: texture storage and image copies (4.2, 4.3) and texture clears (4.4); calling
+     * them without driver support kills the game. macOS stops at 4.1. Render thread.
+     */
+    public static String unsupportedGl() {
+        if (OtherShaderMods.present()) return null;
+        var caps = org.lwjgl.opengl.GL.getCapabilities();
+        if (caps.OpenGL44 || caps.GL_ARB_texture_storage && caps.GL_ARB_copy_image && caps.GL_ARB_clear_texture) return null;
+        return String.valueOf(GL11.glGetString(GL11.GL_VERSION));
+    }
+
     private static void load() {
         String name = System.getProperty("sleep.shaders");
         if (name == null || name.isBlank() || current != null) return;
@@ -231,6 +245,12 @@ public final class ShaderPipeline {
             // switched on without them would only make the core's paths stand down
             if (!otherModWarned) System.out.println("[sleep/shaders] " + name + " not loaded: another shader mod (Oculus / Iris / OptiFine) runs packs");
             otherModWarned = true;
+            return;
+        }
+        String oldGl = unsupportedGl();
+        if (oldGl != null) {
+            if (!unsupportedWarned) System.out.println("[sleep/shaders] " + name + " not loaded: shaderpacks need OpenGL 4.4, this computer has " + oldGl);
+            unsupportedWarned = true;
             return;
         }
         try {

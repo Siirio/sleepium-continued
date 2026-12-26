@@ -16,18 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 )
 public abstract class MixinLegendaryMonstersCameraEvents {
    @Inject(
-      method = {"setDynamicZoom"},
-      at = {@At("HEAD")},
-      cancellable = true,
-      require = 0
-   )
-   private static void sleepc$skipDeadZoomWork(ComputeCameraAngles event, CallbackInfo ci) {
-      if (CompatConfig.legendarymonstersSkipDeadZoomWork) {
-         ci.cancel();
-      }
-   }
-
-   @Inject(
       method = {"onCameraSetup"},
       at = {@At("HEAD")},
       cancellable = true,

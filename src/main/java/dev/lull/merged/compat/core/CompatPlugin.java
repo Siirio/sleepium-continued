@@ -160,7 +160,6 @@ public class CompatPlugin implements IMixinConfigPlugin {
       Map.entry("terrablender.MixinNamespacedSourceLazy", new String[]{"c2me"}),
       Map.entry("elysiumapi.MixinMultiNoiseBiomeSourceReplacers", new String[]{"terrablender"})
    );
-   private static final Map<String, Set<String>> INCOMPATIBLE_MODS = Map.of("bons_and_furious", BonsAndFuriousOverlap.MIXINS);
    private static final Map<String, String> TAKES_EVERYTHING = Map.of(
       "tickweave",
       "runs entity ticks on worker threads and its own mixins are mandatory",
@@ -370,14 +369,8 @@ public class CompatPlugin implements IMixinConfigPlugin {
          }
       }
 
-      for (Entry<String, Set<String>> incompatible : INCOMPATIBLE_MODS.entrySet()) {
-         if (incompatible.getValue().contains(remainder) && isModPresent(incompatible.getKey())) {
-            if (WARNED_GROUPS.add("incompatible:" + incompatible.getKey())) {
-               LOGGER.warn("Disabling the Sleepium compat patches that overlap '{}', it patches the same code", incompatible.getKey());
-            }
-
-            return false;
-         }
+      if (dev.lull.optsupport.BonsArbiter.leftOut(remainder)) {
+         return false;
       }
 
       if (NEEDS_MIXINSQUARED.contains(remainder)

@@ -141,6 +141,11 @@ public final class ChunkMultiDraw {
     }
 
     private static ByteBuffer scratch = MemoryUtil.memAlloc(1 << 20);
+
+    static {
+        dev.lull.nat.BufferCounts.MULTIDRAW.add(1 << 20);
+    }
+
     private static int[] quadBucket = new int[1 << 14];
 
     /**
@@ -151,8 +156,10 @@ public final class ChunkMultiDraw {
     private static ByteBuffer bucketed(ByteBuffer vb, int quads, int stride, int[] bq, float[] plane) {
         int bytes = quads * 4 * stride;
         if (scratch.capacity() < bytes) {
+            int had = scratch.capacity();
             MemoryUtil.memFree(scratch);
-            scratch = MemoryUtil.memAlloc(Math.max(bytes, scratch.capacity() * 2));
+            scratch = MemoryUtil.memAlloc(Math.max(bytes, had * 2));
+            dev.lull.nat.BufferCounts.MULTIDRAW.add(scratch.capacity() - had);
         }
         if (quadBucket.length < quads) quadBucket = new int[Math.max(quads, quadBucket.length * 2)];
         long base = MemoryUtil.memAddress(vb);

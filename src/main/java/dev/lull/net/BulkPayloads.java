@@ -45,6 +45,17 @@ public final class BulkPayloads {
             .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
             .eventNetworkChannel();
 
+    /**
+     * "I can read zstd containers": registered where the native library runs, never sent on. A server writes them only
+     * with -Dlab.net.zstd=true ({@link Coalesce#ZSTD}).
+     */
+    public static final EventNetworkChannel ZSTD = !dev.lull.nat.Zstd.available() ? null
+            : NetworkRegistry.ChannelBuilder.named(ResourceLocation.fromNamespaceAndPath(dev.lull.SleepMod.MOD_ID, "coalesce_zstd1" + SUFFIX))
+                    .networkProtocolVersion(() -> VERSION)
+                    .clientAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
+                    .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
+                    .eventNetworkChannel();
+
     private static final int MANIFEST = 0, WANT = 1, CHUNK = 2;
 
     /** one entry of a content set: its name, the SHA-256 of its bytes, the sizes, how many chunks its packed form has */

@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Measurement only (-Dlab.opt.NetOrderVerify=true, with NetReactor): the packets' order per connection and sending thread
- * at sendPacket (NetReactor's overwrite: injectors apply after every mixin's methods are merged) against the order netty
+ * at sendPacket's head (before NetReactor's batching hook) against the order netty
  * writes them in (doSendPacket). See optsupport/NetOrderVerify.
  */
 @Mixin(Connection.class)

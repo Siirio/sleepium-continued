@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** equal quads of the models being loaded share one vertex array (FerriteCore's bakedQuadDeduplication, MIT) */
+/** equal quads share one vertex array (FerriteCore's bakedQuadDeduplication, MIT) */
 @Mixin(SimpleBakedModel.Builder.class)
 public abstract class FerriteQuadMixin {
     @Inject(method = "addUnculledFace", at = @At("HEAD"))

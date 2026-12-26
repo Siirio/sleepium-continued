@@ -23,6 +23,8 @@ import java.util.zip.Inflater;
 public final class CoalesceDecoder extends MessageToMessageDecoder<ByteBuf> {
     private boolean on;
     private final Inflater inflater = new Inflater();
+    /** made at the first zstd container */
+    private ZstdStream zstd;
     private final byte[] scratch = new byte[64 * 1024];
     private final int[] len = new int[1];
     /** the most a container may inflate to (a broken or hostile stream cannot make the client allocate more) */
@@ -46,7 +48,10 @@ public final class CoalesceDecoder extends MessageToMessageDecoder<ByteBuf> {
         ByteBuf frames;
         if (flag == 0) frames = frame.retainedSlice();
         else if (flag == 1) frames = inflate(ctx, frame);
-        else throw new CorruptedFrameException("sleep coalesce: container flag " + flag);
+        else if (flag == 2 && BulkPayloads.ZSTD != null) {
+            if (zstd == null) zstd = ZstdStream.decompressor();
+            frames = zstd.decompress(ctx.alloc(), frame, MAX_OUT);
+        } else throw new CorruptedFrameException("sleep coalesce: container flag " + flag);
         if (carry != null && carry.isReadable()) {   // the rest of a frame the last container began: joined, then read from the copy
             carry.writeBytes(frames);
             frames.release();
@@ -103,6 +108,7 @@ public final class CoalesceDecoder extends MessageToMessageDecoder<ByteBuf> {
     @Override
     public void handlerRemoved(ChannelHandlerContext ctx) throws Exception {
         inflater.end();
+        if (zstd != null) zstd.close();
         if (carry != null) {
             carry.release();
             carry = null;

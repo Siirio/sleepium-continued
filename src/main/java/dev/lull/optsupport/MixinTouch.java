@@ -295,7 +295,7 @@ public final class MixinTouch {
                         for (Object o : infos) if (o instanceof IMixinInfo mi) clsNames.add(mi.getClassName());
                 } catch (ReflectiveOperationException ignored) {}
                 for (String cls : clsNames) {
-                    if (cls.startsWith("dev.lull.") || cls.startsWith("dev.probe.")) continue;
+                    if (cls.startsWith("dev.lull.") || cls.startsWith("dev.probe.") || BonsArbiter.noConflict(cls)) continue;
                     ClassNode cn;
                     try {
                         cn = provider.getClassNode(cls);
@@ -576,7 +576,7 @@ public final class MixinTouch {
         ClassNode cn = new ClassNode();
         new org.objectweb.asm.ClassReader(bytes).accept(cn, org.objectweb.asm.ClassReader.SKIP_CODE);
         List<String> ts = targets(cn);
-        if (ts.isEmpty()) return;
+        if (ts.isEmpty() || BonsArbiter.noConflict(cn.name.replace('/', '.'))) return;
         if (indexingConfig != null) MIXIN_CONFIG.putIfAbsent(cn.name.replace('/', '.'), indexingConfig);
         Set<String> methods = new HashSet<>(), hard = new HashSet<>();
         List<String> reds, args, ows;

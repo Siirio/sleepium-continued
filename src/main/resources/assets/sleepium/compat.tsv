@@ -5,7 +5,6 @@ curios.skipNonPlayerRenderLayer	curios
 curios.cacheEntitySlotLookup	curios		
 curios.fastEquippedItemMiss	curios		
 curios.fastFindFirstMiss	curios		
-curios.lastingMobPresence	curios		
 curios.reuseCurioMapView	curios		
 curios.reconcileCachedSlotModifiers	curios		d
 curios.threadSafeCaches	curios		
@@ -127,7 +126,6 @@ cataclysm.leanRiftBlockBreaking	cataclysm
 cataclysm.skipServerLegSolver	cataclysm		
 cataclysm.cacheHomeDimension	cataclysm		
 legendarymonsters.cacheShakeScan	legendary_monsters		d
-legendarymonsters.skipDeadZoomWork	legendary_monsters		
 legendarymonsters.guardCameraNullPlayer	legendary_monsters		
 legendarymonsters.fixAnnihilatorProcChance	legendary_monsters		d
 ambientsounds.memoBiomeMatch	ambientsounds		

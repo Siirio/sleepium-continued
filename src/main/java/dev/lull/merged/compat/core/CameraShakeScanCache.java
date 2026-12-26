@@ -1,5 +1,6 @@
 package dev.lull.merged.compat.core;
 
+import java.util.ArrayList;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.lang.ref.WeakReference;
@@ -56,18 +57,26 @@ public final class CameraShakeScanCache {
          refresh(level);
          List<Entity> cached = CACHE.get(type);
          if (cached == null) {
-            cached = (List<Entity>)original.call(new Object[]{level, type, box});
+            AABB wide = box.inflate(2.0);
+            cached = (List<Entity>)original.call(new Object[]{level, type, wide});
             CACHE.put(type, cached);
-            BOXES.put(type, box);
-            return cached;
-         } else {
-            AABB first = BOXES.get(type);
-            return !(Math.abs(first.getXsize() - box.getXsize()) > 0.01)
-                  && !(Math.abs(first.getYsize() - box.getYsize()) > 0.01)
-                  && !(Math.abs(first.getZsize() - box.getZsize()) > 0.01)
-               ? cached
-               : (List)original.call(new Object[]{level, type, box});
+            BOXES.put(type, wide);
          }
+
+         AABB wide = BOXES.get(type);
+         if (box.minX < wide.minX || box.minY < wide.minY || box.minZ < wide.minZ
+            || box.maxX > wide.maxX || box.maxY > wide.maxY || box.maxZ > wide.maxZ) {
+            return (List<Entity>)original.call(new Object[]{level, type, box});
+         }
+
+         List<Entity> inside = new ArrayList<>(cached.size());
+         for (Entity entity : cached) {
+            if (entity.getBoundingBox().intersects(box)) {
+               inside.add(entity);
+            }
+         }
+
+         return inside;
       } else {
          return (List<Entity>)original.call(new Object[]{level, type, box});
       }

@@ -25,7 +25,8 @@ public final class CompanionsTeslaState {
    }
 
    public static boolean defer(CompanionsTeslaState.Network network) {
-      if (!rebuilding && CompatConfig.companionsDeferTeslaRebuild) {
+      if (!rebuilding && CompatConfig.companionsDeferTeslaRebuild
+         && !dev.lull.optsupport.BonsArbiter.theirsApplies("companions_tesla_lazy_distances")) {
          DIRTY.add(network);
          return true;
       } else {

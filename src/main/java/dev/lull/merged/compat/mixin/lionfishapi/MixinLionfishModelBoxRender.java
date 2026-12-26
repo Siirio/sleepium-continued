@@ -5,16 +5,13 @@ import dev.lull.merged.compat.CompatConfig;
 import dev.lull.merged.compat.core.CitadelModelVertices;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.PoseStack.Pose;
-import com.mojang.math.Axis;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
-import org.joml.Quaternionf;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(
@@ -22,8 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
    remap = false
 )
 public abstract class MixinLionfishModelBoxRender {
-   @Unique
-   private static final Quaternionf sleepc$rotation = new Quaternionf();
    @Shadow
    public ObjectList<?> cubeList;
    @Unique
@@ -65,31 +60,5 @@ public abstract class MixinLionfishModelBoxRender {
             }
          }
       }
-   }
-
-   @Redirect(
-      method = {"translateAndRotate"},
-      at = @At(
-         value = "INVOKE",
-         target = "Lcom/mojang/math/Axis;m_252961_(F)Lorg/joml/Quaternionf;"
-      ),
-      require = 0
-   )
-   private Quaternionf sleepc$reuseRotation(Axis axis, float angle) {
-      if (CompatConfig.lionfishapiReuseBoxRotations) {
-         if (axis == Axis.ZP) {
-            return sleepc$rotation.rotationZ(angle);
-         }
-
-         if (axis == Axis.YP) {
-            return sleepc$rotation.rotationY(angle);
-         }
-
-         if (axis == Axis.XP) {
-            return sleepc$rotation.rotationX(angle);
-         }
-      }
-
-      return axis.rotation(angle);
    }
 }

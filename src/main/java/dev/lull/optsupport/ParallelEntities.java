@@ -122,6 +122,8 @@ public final class ParallelEntities {
     private static final boolean SERIAL_TAIL = Boolean.getBoolean("lab.pentities.serialTailTest");
 
     private static boolean mayTickApart(Entity e) {
+        // a projectile's hit runs whatever its mod wrote, block writes included, and those are not safe off the render thread
+        if (e instanceof net.minecraft.world.entity.projectile.Projectile) return false;
         if (LIVING && e instanceof LivingEntity)
             return !(e instanceof net.minecraft.world.entity.player.Player) && !livingTickListened() && !e.isPassenger() && !e.isVehicle() && !e.canBeCollidedWith() && !REFUSED.contains(e.getClass());
         return !(e instanceof LivingEntity) && !e.isPassenger() && !e.isVehicle() && !e.canBeCollidedWith() && !REFUSED.contains(e.getClass());

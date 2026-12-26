@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * sections, same order, so the same entities in the same order. Very large boxes fall back to vanilla.
  * {@code -Dlab.opt.sectionScanCheck=true} runs vanilla alongside and counts any difference.
  */
-@Mixin(EntitySectionStorage.class)
+@Mixin(value = EntitySectionStorage.class, priority = dev.lull.optsupport.MixinTouch.WRAPPABLE)
 public abstract class EntitySectionScanMixin<T extends EntityAccess> {
     @Shadow @Final private Long2ObjectMap<EntitySection<T>> sections;
     @Shadow @Final private LongSortedSet sectionIds;

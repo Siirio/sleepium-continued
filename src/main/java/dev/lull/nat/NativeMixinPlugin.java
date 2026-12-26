@@ -11,23 +11,23 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 /**
  * sleepium-native.mixins.json: the hooks that hand work to the Rust library. lab.native.noise (terrain noise in
- * batches) and lab.native.sections (the renderer's section walk, Embium) are on by default (defaults.txt). There is no
- * Java fallback: with a hook on, the game does not start unless the platform is Windows x86-64, the library loads, the
- * processor has x86-64-v3 and the self-test passes, and no other mod changes the noise code the kernels replace.
- * -Dlab.native.noise=false (or sections) is the one way to run without a hook: it is the player's own choice, not a
- * fallback. All of this is decided once, at startup, when the mixins are chosen.
+ * batches) and lab.native.sections (the renderer's section walk, Embium) are on by default (defaults.txt). On a computer
+ * the library is not built for (NativeLoader.hardwareProblem) the hooks are left out and the game's own code runs. On a
+ * computer it is built for, the game does not start when the library does not load or fails its self-test, or another
+ * mod changes the noise code the kernels replace. -Dlab.native.noise=false (or sections) switches a hook off. All of
+ * this is decided once, at startup, when the mixins are chosen.
  */
 public final class NativeMixinPlugin implements IMixinConfigPlugin {
     /** What to do with one hook. */
     public enum Decision { INSTALL, SKIP, STOP_NO_LIBRARY, STOP_CONFLICT }
 
     /**
-     * Switched off: SKIP. On with an unsupported platform or an unusable library: STOP_NO_LIBRARY. On, usable, and a
-     * conflicting mod: STOP_CONFLICT. Else INSTALL.
+     * Switched off, or a computer the library is not built for: SKIP. On with an unusable library: STOP_NO_LIBRARY. On,
+     * usable, and a conflicting mod: STOP_CONFLICT. Else INSTALL.
      */
     public static Decision decide(boolean switchedOn, boolean supported, boolean libraryUsable, boolean conflict) {
-        if (!switchedOn) return Decision.SKIP;
-        if (!supported || !libraryUsable) return Decision.STOP_NO_LIBRARY;
+        if (!switchedOn || !supported) return Decision.SKIP;
+        if (!libraryUsable) return Decision.STOP_NO_LIBRARY;
         return conflict ? Decision.STOP_CONFLICT : Decision.INSTALL;
     }
 
@@ -36,7 +36,7 @@ public final class NativeMixinPlugin implements IMixinConfigPlugin {
         GameDefaults.ensure();   // idempotent; first use that reads a flag (not in a static initializer: the class loads in a plain JVM)
         boolean on = switchedOn(mixinClassName)
                 && (!mixinClassName.contains(".ShadowWalk") || shadowShapes());
-        boolean supported = on && NativeLoader.supportedPlatform();
+        boolean supported = on && NativeLoader.hardwareProblem() == null;
         // the library is loaded, and the other mods asked, only when the hook can matter
         boolean usable = supported && NativeLoader.available();
         String conflict = usable ? conflict(targetClassName, mixinClassName) : null;
@@ -47,12 +47,6 @@ public final class NativeMixinPlugin implements IMixinConfigPlugin {
             case SKIP:
                 return false;
             case STOP_NO_LIBRARY:
-                if (!supported) {
-                    throw new NativeLoader.NativeRequiredException("Sleepium's native hook " + mixinClassName
-                            + " is on and needs " + NativeLoader.PLATFORMS + ", this is " + System.getProperty("os.name") + " "
-                            + System.getProperty("os.arch") + ". There is no Java fallback: use one of those, or switch the "
-                            + "hook off with -D" + flag(mixinClassName) + "=false.");
-                }
                 NativeLoader.require("the native hook " + mixinClassName);   // throws with the reason
                 throw new IllegalStateException("the native library is not usable: " + NativeLoader.failure());
             default:
@@ -131,7 +125,7 @@ public final class NativeMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void onLoad(String mixinPackage) {
         GameDefaults.ensure();
-        boolean supported = NativeLoader.supportedPlatform();
+        boolean supported = NativeLoader.hardwareProblem() == null;
         MixinYield.prepass(mixinPackage, (target, mixin) -> supported && switchedOn(mixin));
         // Embium reads its section grid switch once, when its class loads, later than this: set it for our walk
         if (supported && Boolean.getBoolean("lab.native.sections") && System.getProperty("embeddium.sectionGrid") == null) {
