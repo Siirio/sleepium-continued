@@ -53,7 +53,8 @@ public final class ParticlePurity {
             "net/minecraft/world/level/material/FluidState.getHeight", "net/minecraft/world/level/material/FluidState.getType",
             "net/minecraft/world/level/block/state/BlockState.isAir", "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase.isAir",
             "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase.getFluidState",
-            "net/minecraft/world/level/block/state/BlockState.getFluidState");
+            "net/minecraft/world/level/block/state/BlockState.getFluidState",
+            "net/minecraft/world/level/block/state/BlockState.canOcclude", "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase.canOcclude");
     /** the particle's random source (a field of its own: one object per particle) */
     private static final String RANDOM = "net/minecraft/util/RandomSource";
     /** level reads (no write, no entity) */
@@ -69,6 +70,41 @@ public final class ParticlePurity {
     private static final Set<String> CAMERA_READS = Set.of("getPosition", "getBlockPosition", "rotation", "getXRot", "getYRot",
             "getLookVector", "getUpVector", "getLeftVector");
     private static final Set<String> DRAW_READS = Set.of("hasChunkAt", "getBrightness", "getRawBrightness", "getMaxLocalRawBrightness");
+
+    /**
+     * Calls a worker may make while drawing. ThreadLocal gives each worker its own object; Embium's sprite mark sets a
+     * flag that is only ever set to true (its second step does nothing outside a chunk building thread).
+     */
+    private static final Set<String> DRAW_CALLS = Set.of("java/lang/ThreadLocal.get",
+            "me/jellysquid/mods/sodium/client/render/texture/SpriteUtil.markSpriteActive");
+
+    /**
+     * A final field of the particle's own nested scratch class, read in a method that took the object from a ThreadLocal
+     * (and from no static field of that type): each worker has its own.
+     */
+    private static boolean threadScratch(ClassLoader loader, MethodNode m, FieldInsnNode f, String concrete) {
+        int nested = f.owner.lastIndexOf('$');
+        if (nested < 0 || !inChain(loader, f.owner.substring(0, nested), concrete)) return false;
+        ClassNode holder = node(loader, f.owner);
+        if (holder == null || holder.fields.stream().noneMatch(x -> x.name.equals(f.name) && (x.access & Opcodes.ACC_FINAL) != 0)) return false;
+        boolean perThread = false;
+        for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+            if (in instanceof MethodInsnNode call && call.owner.equals("java/lang/ThreadLocal") && call.name.equals("get")) perThread = true;
+            if (in.getOpcode() == Opcodes.GETSTATIC && ((FieldInsnNode) in).desc.equals("L" + f.owner + ";")) return false;
+        }
+        return perThread;
+    }
+
+    /** a static method that only loads and returns a field (another mod's config accessor) */
+    private static boolean getter(ClassLoader loader, MethodInsnNode mi) {
+        MethodNode m = method(loader, mi.owner, mi.name, mi.desc);
+        if (m == null || touched(mi.owner, mi.name) || (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_SYNCHRONIZED | Opcodes.ACC_NATIVE)) != Opcodes.ACC_STATIC) return false;
+        for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+            int op = in.getOpcode();
+            if (op != -1 && op != Opcodes.GETSTATIC && op != Opcodes.GETFIELD && (op < Opcodes.IRETURN || op > Opcodes.ARETURN)) return false;
+        }
+        return true;
+    }
 
     /** whether render of this class writes only its vertices and the particle itself, so it may run on a worker */
     public static boolean drawSafe(Class<?> c) {
@@ -151,6 +187,9 @@ public final class ParticlePurity {
                 }
                 case Opcodes.GETFIELD -> {
                     FieldInsnNode f = (FieldInsnNode) in;
+                    // drawing: the render thread waits meanwhile, so reading another object's number or text is safe
+                    if (draw && (f.desc.length() == 1 || f.desc.equals("Ljava/lang/String;"))) break;
+                    if (draw && threadScratch(loader, m, f, concrete)) break;
                     if (!inChain(loader, f.owner, concrete) && !VALUE_OWNERS.contains(f.owner)) return m.name + " reads " + f.owner + "." + f.name;
                 }
                 case Opcodes.GETSTATIC -> {
@@ -177,6 +216,12 @@ public final class ParticlePurity {
                         if (mi.owner.equals("net/minecraft/client/renderer/LevelRenderer") && mi.name.equals("getLightColor")) continue;
                         if (mi.owner.startsWith("net/minecraftforge/common/ForgeConfigSpec$") && mi.name.equals("get")) continue;
                         if (LEVEL_OWNERS.contains(mi.owner) && DRAW_READS.contains(mi.name)) continue;
+                        if (DRAW_CALLS.contains(key)) continue;
+                        if (op == Opcodes.INVOKESTATIC && getter(loader, mi)) continue;
+                        if (op == Opcodes.INVOKESTATIC && !inChain(loader, mi.owner, concrete) && !LEVEL_OWNERS.contains(mi.owner)) {
+                            MethodNode other = method(loader, mi.owner, mi.name, mi.desc);   // another class's helper: same rules
+                            if (other != null && check(loader, concrete, mi.owner, other, depth + 1, true) == null) continue;
+                        }
                         if (op == Opcodes.INVOKESPECIAL && mi.name.equals("render") && mi.desc.equals(RENDER_DESC) && inChain(loader, mi.owner, concrete)
                                 && SINGLE_QUAD.equals(ownerOf(loader, mi.owner, mi.name, mi.desc))) continue;
                     }

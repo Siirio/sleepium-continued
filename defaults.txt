@@ -127,9 +127,9 @@
 -Dlab.opt.NativeCipher=true
 -Dlab.opt.OverworldFogMixin=true
 -Dlab.opt.ParallelEntitiesMixin=true
--Dlab.prender.bulkWriter=false
--Dlab.opt.ChunkUnpack=false
--Dlab.particles.parallelRender=false
+-Dlab.prender.bulkWriter=true
+-Dlab.opt.ChunkUnpack=true
+-Dlab.particles.parallelRender=true
 -Dembeddium.nvidiaThreadedOptimizations=false
 -Dembeddium.farLeaves=3
 -Dembeddium.hideBuriedLeaves=true

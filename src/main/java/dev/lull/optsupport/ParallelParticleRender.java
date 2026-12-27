@@ -34,6 +34,7 @@ public final class ParallelParticleRender {
     private static final AtomicInteger NEXT = new AtomicInteger(), RUNNING = new AtomicInteger();
     private static volatile Throwable error;
     private static int size, cursor;
+    private static boolean ran;
     private static BufferBuilder target;
 
     /** render thread, after the sheet's begin */
@@ -56,6 +57,10 @@ public final class ParallelParticleRender {
         if (n < MIN) {
             java.util.Arrays.fill(items, 0, n, null);
             return;
+        }
+        if (!ran) {
+            ran = true;
+            System.out.println("[sleep/opt] parallel particle drawing: first batch of " + n + " particles on the workers");
         }
         size = n;
         cursor = 0;
