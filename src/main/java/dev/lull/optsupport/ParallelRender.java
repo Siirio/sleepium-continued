@@ -259,6 +259,8 @@ public final class ParallelRender {
         final org.joml.Matrix3f baseNormal = new org.joml.Matrix3f();
         /** what the worker passed for renderEntity's dispatcher call (merge compares the real call's with them) */
         double x, y, z;
+        /** how far a wave lifts the entity this frame (WaveLift), asked on the render thread at enqueue */
+        double lift;
         float yaw;
         int light;
         /** INNER: the pose at the renderer's call (the dispatcher's offset on the base pose), compared at the inner merge */
@@ -512,6 +514,7 @@ public final class ParallelRender {
         j.camY = camY;
         j.camZ = camZ;
         j.pt = TickSlice.ON ? TickSlice.partial(e, pt) : FrameThread.partial(e, pt);
+        j.lift = WaveLift.of(e, j.pt);
         j.pose = pose;
         j.basePose.set(pose.last().pose());
         j.baseNormal.set(pose.last().normal());
@@ -1705,7 +1708,7 @@ public final class ParallelRender {
         EntityRenderer<? super Entity> r = s.renderer(e);
         if (r == null) return false;
         double x = Mth.lerp((double) pt, e.xOld, e.getX()) - j.camX;
-        double y = Mth.lerp((double) pt, e.yOld, e.getY()) - j.camY;
+        double y = Mth.lerp((double) pt, e.yOld, e.getY()) - j.camY + j.lift;
         double z = Mth.lerp((double) pt, e.zOld, e.getZ()) - j.camZ;
         float yaw = Mth.lerp(pt, e.yRotO, e.getYRot());
         int light = r.getPackedLightCoords(e, pt);

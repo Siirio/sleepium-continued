@@ -223,7 +223,7 @@ public final class RenderCache {
         public VertexConsumer getBuffer(RenderType type) {
             RecordingBuilder b = builders.get(type);
             if (b == null) {
-                builders.put(type, b = new RecordingBuilder(type.format(), type.mode()));
+                builders.put(type, b = BulkWriter.recorder(type.format(), type.mode()));
                 b.type = type;
             }
             if (used.add(type)) {

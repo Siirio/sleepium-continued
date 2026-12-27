@@ -24,7 +24,7 @@ GROUPS = [
     ("keep", "Measurement tool, changes nothing", r"(LightScout|LightTiming|FrameProfile|DrawStats|ClientTickProfile)"),
     ("later", "Moves drawing to another thread. Not on by default. Needs its own test next to Embium",
      r"(FrameThread|TickAsync|lab\.decoupled|lab\.frameThread)"),
-    ("later", "Draws entities on worker threads",
+    ("keep", "Draws entities on worker threads. On next to Embium: the workers write through their own recorders",
      r"(ParallelEntitiesMixin|ParallelReload|RenderCallJournal|TextureIdWorker|TextureRegisterWorker|SkullSetShare"
      r"|ItemRendererSetBewlr|GeoParallel|GeoModelWorker|GeoTextureDims|MolangActor|MolangVariable|KeyframeJournal|lab\.prender)"),
     ("own", "Own drawing of entities, items or particles. On; stands aside while a shader pack is on",

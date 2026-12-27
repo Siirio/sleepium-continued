@@ -1,5 +1,7 @@
 package dev.lull.opt;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.lull.optsupport.ParallelRender;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -28,11 +30,16 @@ public abstract class ParallelEntitiesMixin {
         if (prof) dev.lull.optsupport.FrameProfile.INSTANCE.pop();
     }
 
-    /** the merge of a worker job goes through vanilla's renderEntity: its dispatcher call takes the job's bytes */
-    @Redirect(method = "renderEntity", at = @At(value = "INVOKE",
+    /**
+     * The merge of a worker job goes through vanilla's renderEntity: its dispatcher call takes the job's bytes. A wrap,
+     * not a redirect, so that a mod that changes the call's arguments (Whitecap lifts an entity on a wave) composes with
+     * it: such a call no longer matches the job, merge answers false and the render thread draws that entity.
+     */
+    @WrapOperation(method = "renderEntity", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
-    private void sleep$merge(EntityRenderDispatcher d, Entity e, double x, double y, double z, float yaw, float pt, PoseStack pose, MultiBufferSource buffers, int light) {
-        if (!ParallelRender.merge(e, x, y, z, yaw, pt, pose, buffers, light)) d.render(e, x, y, z, yaw, pt, pose, buffers, light);
+    private void sleep$merge(EntityRenderDispatcher d, Entity e, double x, double y, double z, float yaw, float pt, PoseStack pose, MultiBufferSource buffers, int light,
+                             Operation<Void> original) {
+        if (!ParallelRender.merge(e, x, y, z, yaw, pt, pose, buffers, light)) original.call(d, e, x, y, z, yaw, pt, pose, buffers, light);
     }
 
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V", ordinal = 0))

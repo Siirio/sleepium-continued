@@ -61,6 +61,56 @@ public final class ParticlePurity {
             "net/minecraft/world/level/BlockGetter", "net/minecraft/world/level/LevelReader", "net/minecraft/world/level/CollisionGetter");
     private static final Set<String> LEVEL_READS = Set.of("getBlockState", "getFluidState", "isEmptyBlock", "getMinBuildHeight", "getMaxBuildHeight", "getHeight");
 
+    // ------------------------------------------------------------------ drawing (ParallelParticleRender)
+
+    private static final Map<Class<?>, Boolean> DRAW = new ConcurrentHashMap<>();
+    private static final String SINGLE_QUAD = "net/minecraft/client/particle/SingleQuadParticle";
+    private static final String RENDER_DESC = "(Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/client/Camera;F)V";
+    private static final Set<String> CAMERA_READS = Set.of("getPosition", "getBlockPosition", "rotation", "getXRot", "getYRot",
+            "getLookVector", "getUpVector", "getLeftVector");
+    private static final Set<String> DRAW_READS = Set.of("hasChunkAt", "getBrightness", "getRawBrightness", "getMaxLocalRawBrightness");
+
+    /** whether render of this class writes only its vertices and the particle itself, so it may run on a worker */
+    public static boolean drawSafe(Class<?> c) {
+        return DRAW.computeIfAbsent(c, ParticlePurity::analyseDraw);
+    }
+
+    private static boolean analyseDraw(Class<?> c) {
+        String why;
+        try {
+            ClassLoader loader = c.getClassLoader();
+            String cname = Type.getInternalName(c);
+            String owner = ownerOf(loader, cname, "render", RENDER_DESC);
+            if (owner == null) why = "render not resolved";
+            else if (owner.equals(SINGLE_QUAD)) {   // vanilla's own quad: only what it asks the class
+                why = ParticleGpu.plain(c) ? null : "SingleQuadParticle.render changed by a mod";
+                String[][] asked = {{"getQuadSize", "(F)F"}, {"getU0", "()F"}, {"getU1", "()F"}, {"getV0", "()F"}, {"getV1", "()F"}, {"getLightColor", "(F)I"}};
+                for (String[] a : asked) {
+                    if (why != null) break;
+                    String o = ownerOf(loader, cname, a[0], a[1]);
+                    if (o == null || o.equals(PARTICLE) || o.equals(SINGLE_QUAD)) continue;   // the base classes' own
+                    why = check(loader, cname, o, method(loader, o, a[0], a[1]), 0, true);
+                }
+            } else why = check(loader, cname, owner, method(loader, owner, "render", RENDER_DESC), 0, true);
+        } catch (Throwable t) {
+            why = "error " + t;
+        }
+        // (once a class: says which particles stay on the render thread and why)
+        System.out.println("[sleep/opt] particle draw " + c.getName() + ": " + (why == null ? "PARALLEL" : "render thread (" + why + ")"));
+        return why == null;
+    }
+
+    /** an array store is the method's own when it makes arrays and reads none from a field */
+    private static boolean ownArrays(MethodNode m) {
+        boolean makes = false;
+        for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+            int op = in.getOpcode();
+            if (op == Opcodes.NEWARRAY || op == Opcodes.ANEWARRAY) makes = true;
+            if ((op == Opcodes.GETFIELD || op == Opcodes.GETSTATIC) && ((FieldInsnNode) in).desc.startsWith("[")) return false;
+        }
+        return makes;
+    }
+
     public static boolean pure(Class<?> c) {
         return RESULT.computeIfAbsent(c, ParticlePurity::analyse);
     }
@@ -71,7 +121,7 @@ public final class ParticlePurity {
             ClassLoader loader = c.getClassLoader();
             String cname = Type.getInternalName(c);
             MethodNode tick = resolve(loader, cname, "tick", "()V");
-            why = tick == null ? "tick not resolved" : check(loader, cname, ownerOf(loader, cname, "tick", "()V"), tick, 0);
+            why = tick == null ? "tick not resolved" : check(loader, cname, ownerOf(loader, cname, "tick", "()V"), tick, 0, false);
         } catch (Throwable t) {
             why = "error " + t;
         }
@@ -81,7 +131,7 @@ public final class ParticlePurity {
         return why == null;
     }
 
-    private static String check(ClassLoader loader, String concrete, String owner, MethodNode m, int depth) {
+    private static String check(ClassLoader loader, String concrete, String owner, MethodNode m, int depth, boolean draw) {
         if (depth > MAX_DEPTH) return "too deep";
         if (touched(owner, m.name)) return owner + "." + m.name + " mixin-changed";
         if ((m.access & (Opcodes.ACC_NATIVE | Opcodes.ACC_ABSTRACT | Opcodes.ACC_SYNCHRONIZED)) != 0) return m.name + " native/abstract/synchronized";
@@ -92,7 +142,9 @@ public final class ParticlePurity {
                 case Opcodes.MONITORENTER, Opcodes.MONITOREXIT -> { return m.name + " locks"; }
                 case Opcodes.INVOKEDYNAMIC -> { return m.name + " invokedynamic"; }
                 case Opcodes.IASTORE, Opcodes.LASTORE, Opcodes.FASTORE, Opcodes.DASTORE, Opcodes.AASTORE, Opcodes.BASTORE,
-                        Opcodes.CASTORE, Opcodes.SASTORE -> { return m.name + " writes an array"; }
+                        Opcodes.CASTORE, Opcodes.SASTORE -> {
+                    if (!draw || !ownArrays(m)) return m.name + " writes an array";
+                }
                 case Opcodes.PUTFIELD -> {
                     FieldInsnNode f = (FieldInsnNode) in;
                     if (!inChain(loader, f.owner, concrete)) return m.name + " writes " + f.owner + "." + f.name;
@@ -104,17 +156,30 @@ public final class ParticlePurity {
                 case Opcodes.GETSTATIC -> {
                     FieldInsnNode f = (FieldInsnNode) in;
                     if (f.desc.contains("RandomSource") || f.desc.equals("Ljava/util/Random;")) return m.name + " reads a shared random " + f.name;
-                    if (!finalField(loader, f.owner, f.name)) return m.name + " reads non-final static " + f.owner + "." + f.name;
+                    if (draw && (f.desc.startsWith("[") || f.desc.startsWith("Lorg/joml/") || f.desc.contains("Mutable"))) return m.name + " reads a shared mutable " + f.name;
+                    if (!(draw && f.desc.length() == 1) && !finalField(loader, f.owner, f.name)) return m.name + " reads non-final static " + f.owner + "." + f.name;
                 }
                 case Opcodes.NEW -> {
                     String t = ((TypeInsnNode) in).desc;
-                    if (!VALUE_OWNERS.contains(t) && !throwable(loader, t)) return m.name + " allocates " + t;
+                    if (!VALUE_OWNERS.contains(t) && !(draw && t.equals("org/joml/Vector4f")) && !throwable(loader, t)) return m.name + " allocates " + t;
                 }
-                case Opcodes.NEWARRAY, Opcodes.ANEWARRAY, Opcodes.MULTIANEWARRAY -> { return m.name + " allocates an array"; }
+                case Opcodes.NEWARRAY, Opcodes.ANEWARRAY, Opcodes.MULTIANEWARRAY -> {
+                    if (!draw) return m.name + " allocates an array";
+                }
                 case Opcodes.INVOKEVIRTUAL, Opcodes.INVOKESPECIAL, Opcodes.INVOKESTATIC, Opcodes.INVOKEINTERFACE -> {
                     MethodInsnNode mi = (MethodInsnNode) in;
                     String key = mi.owner + "." + mi.name;
                     if (VALUE_OWNERS.contains(mi.owner) || PURE_CALLS.contains(key)) continue;
+                    if (draw) {
+                        if (mi.owner.equals("com/mojang/blaze3d/vertex/VertexConsumer") || mi.owner.equals("com/mojang/math/Axis")
+                                || mi.owner.equals("org/joml/Vector4f") || mi.owner.equals("org/joml/Quaternionfc") || mi.owner.equals("org/joml/Vector3fc")) continue;
+                        if (mi.owner.equals("net/minecraft/client/Camera") && CAMERA_READS.contains(mi.name)) continue;
+                        if (mi.owner.equals("net/minecraft/client/renderer/LevelRenderer") && mi.name.equals("getLightColor")) continue;
+                        if (mi.owner.startsWith("net/minecraftforge/common/ForgeConfigSpec$") && mi.name.equals("get")) continue;
+                        if (LEVEL_OWNERS.contains(mi.owner) && DRAW_READS.contains(mi.name)) continue;
+                        if (op == Opcodes.INVOKESPECIAL && mi.name.equals("render") && mi.desc.equals(RENDER_DESC) && inChain(loader, mi.owner, concrete)
+                                && SINGLE_QUAD.equals(ownerOf(loader, mi.owner, mi.name, mi.desc))) continue;
+                    }
                     if (mi.owner.equals(RANDOM) && op == Opcodes.INVOKEINTERFACE) continue;   // obtained from the particle's own field (shared ones refused above)
                     if (LEVEL_OWNERS.contains(mi.owner) && LEVEL_READS.contains(mi.name)) {
                         if (touched(mi.owner, mi.name) || MixinTouch.touched(mi.owner, mi.name)) return m.name + " level read " + mi.name + " mixin-changed";
@@ -126,7 +191,7 @@ public final class ParticlePurity {
                             ? ownerOf(loader, mi.owner, mi.name, mi.desc) : ownerOf(loader, concrete, mi.name, mi.desc);
                     MethodNode callee = calleeOwner == null ? null : method(loader, calleeOwner, mi.name, mi.desc);
                     if (callee == null) return m.name + " calls unresolved " + key;
-                    String why = check(loader, concrete, calleeOwner, callee, depth + 1);
+                    String why = check(loader, concrete, calleeOwner, callee, depth + 1, draw);
                     if (why != null) return why;
                 }
                 default -> { }

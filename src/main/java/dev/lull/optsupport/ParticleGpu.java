@@ -101,6 +101,16 @@ public final class ParticleGpu {
 
     private static final Map<Class<?>, Boolean> PLAIN = new ConcurrentHashMap<>();
 
+    /** as {@link #plain(Particle)}, for a class */
+    static boolean plain(Class<?> c) {
+        return !TOUCHED && SingleQuadParticle.class.isAssignableFrom(c) && PLAIN.computeIfAbsent(c, k -> declares(k, "render"));
+    }
+
+    /** whether the list being drawn goes to records */
+    public static boolean listOn() {
+        return listOn;
+    }
+
     /** a SingleQuadParticle drawn by SingleQuadParticle.render itself */
     public static boolean plain(Particle p) {
         if (TOUCHED || !(p instanceof SingleQuadParticle)) return false;

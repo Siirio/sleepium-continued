@@ -20,7 +20,7 @@ import org.lwjgl.system.MemoryUtil;
  * endVertex / color / the 14-argument fast path (NEW_ENTITY and BLOCK) are BufferBuilder's bodies. Padding bytes are
  * never written (as in BufferBuilder): RenderCache compares and copies them as they are.
  */
-public final class RecordingBuilder extends DefaultedVertexConsumer implements BufferVertexConsumer {
+public class RecordingBuilder extends DefaultedVertexConsumer implements BufferVertexConsumer {
     /** one thread writes a builder at a time: its matrix helpers' vectors */
     private final org.joml.Vector3f scratch = new org.joml.Vector3f();
     private final org.joml.Vector4f scratch4 = new org.joml.Vector4f();
@@ -119,6 +119,17 @@ public final class RecordingBuilder extends DefaultedVertexConsumer implements B
         this.fullFormat = format == DefaultVertexFormat.NEW_ENTITY;
         this.lines = mode == VertexFormat.Mode.LINES || mode == VertexFormat.Mode.LINE_STRIP;
         reset();
+    }
+
+    /** a render that threw left a vertex half written: back to the last whole one */
+    void rollback() {
+        next = n * vertexSize;
+        elementIndex = 0;
+        current = elements.get(0);
+    }
+
+    boolean lines() {
+        return lines;
     }
 
     /** The element's byte offset in the format, or -1 (1.20.1's VertexFormat has offsets by index only). */

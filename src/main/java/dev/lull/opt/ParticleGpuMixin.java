@@ -7,7 +7,13 @@ import java.util.Map;
 import java.util.Queue;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.lull.optsupport.ParallelParticleRender;
 import dev.lull.optsupport.ParticleGpu;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
+import org.spongepowered.asm.mixin.Unique;
 import net.minecraft.client.Camera;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
@@ -42,8 +48,16 @@ public abstract class ParticleGpuMixin {
         return value;
     }
 
+    @Unique
+    private Camera sleep$camera;
+    @Unique
+    private float sleep$partial;
+
     @Inject(method = RENDER, at = @At("HEAD"), remap = false)
-    private void sleep$lightOpen(CallbackInfo ci) {
+    private void sleep$lightOpen(PoseStack pose, MultiBufferSource.BufferSource buffers, LightTexture light, Camera camera, float partialTicks,
+                                 Frustum frustum, CallbackInfo ci) {
+        this.sleep$camera = camera;
+        this.sleep$partial = partialTicks;
         dev.lull.optsupport.ParticleLightMemo.window(true);
     }
 
@@ -56,12 +70,14 @@ public abstract class ParticleGpuMixin {
     private void sleep$begin(ParticleRenderType type, BufferBuilder bb, TextureManager textures) {
         type.begin(bb, textures);
         java.util.Map<ParticleRenderType, java.util.Queue<Particle>> held = dev.lull.optsupport.FrameThread.heldParticles();   // (a frame drawn while the main thread ticks: the queues held for it)
-        ParticleGpu.begin(type, ((BufferBuilderAccessor) bb).sleep$building() ? bb : null, (held != null ? held : ((ParticleEngineAccessor) this).sleep$particles()).get(type));
+        java.util.Queue<Particle> queue = (held != null ? held : ((ParticleEngineAccessor) this).sleep$particles()).get(type);
+        ParticleGpu.begin(type, ((BufferBuilderAccessor) bb).sleep$building() ? bb : null, queue);
+        if (!ParticleGpu.listOn()) ParallelParticleRender.prepare(queue, bb, this.sleep$camera, this.sleep$partial);
     }
 
     @Redirect(method = RENDER, remap = false, at = @At(value = "INVOKE", remap = true, target = "Lnet/minecraft/client/particle/Particle;render(Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/client/Camera;F)V"))
     private void sleep$render(Particle particle, VertexConsumer buffer, Camera camera, float partialTicks) {
-        if (!ParticleGpu.add(particle, camera, partialTicks)) particle.render(buffer, camera, partialTicks);
+        if (!ParticleGpu.add(particle, camera, partialTicks) && !ParallelParticleRender.splice(particle, buffer)) particle.render(buffer, camera, partialTicks);
     }
 
     @Redirect(method = RENDER, remap = false, at = @At(value = "INVOKE", remap = true, target = "Lnet/minecraft/client/particle/ParticleRenderType;end(Lcom/mojang/blaze3d/vertex/Tesselator;)V"))
@@ -69,5 +85,6 @@ public abstract class ParticleGpuMixin {
         ParticleGpu.beforeBuild(tesselator.getBuilder());
         type.end(tesselator);
         ParticleGpu.afterEnd();
+        ParallelParticleRender.done();
     }
 }

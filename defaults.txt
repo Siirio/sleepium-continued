@@ -127,6 +127,13 @@
 -Dlab.opt.NativeCipher=true
 -Dlab.opt.OverworldFogMixin=true
 -Dlab.opt.ParallelEntitiesMixin=true
+-Dlab.prender.bulkWriter=false
+-Dlab.opt.ChunkUnpack=false
+-Dlab.particles.parallelRender=false
+-Dembeddium.nvidiaThreadedOptimizations=false
+-Dembeddium.farLeaves=3
+-Dembeddium.hideBuriedLeaves=true
+-Dembeddium.shadowCutoutDistance=3
 -Dlab.opt.ParallelReloadMixin=true
 -Dlab.opt.SkullSetShareMixin=true
 -Dlab.opt.ItemRendererSetBewlrMixin=true

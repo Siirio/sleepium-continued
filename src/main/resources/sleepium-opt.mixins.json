@@ -290,6 +290,9 @@
     "PartLoopSkipMixin"
   ],
   "client": [
+    "ChunkUnpackPacketMixin",
+    "ChunkUnpackListenerMixin",
+    "ChunkUnpackChunkMixin",
     "FusionQuadKeyHashMixin",
     "OcclusionEntityMixin",
     "OcclusionBlockEntityMixin",
