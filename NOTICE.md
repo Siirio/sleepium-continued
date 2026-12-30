@@ -25,6 +25,8 @@ of its own with its own notice: https://github.com/Siirio/embium.
 | 2026-12-10 | Resource loading: zip packs listed from a folder index, model files read in batches, mipmaps made in parallel, linked shaders kept on disk, loading screen and title screen without fades (on by default, not the vanilla look). Each has its own switch in the group "Resource loading" |
 | 2026-12-10 | Speed-ups of other open-source mods merged in, listed below |
 | 2026-12-12 | Embium moved to its own repository |
+| 2026-12-30 | Embium is now required on the client (before: optional). A chat message on the first world joined names installed mods whose work Sleepium or Embium already does |
+| 2026-12-30 | MixinSquared 0.3.6-beta.1 (Bawnorton, MIT, `LICENSE_MixinSquared` inside its jar) now travels unchanged inside the jar: without it the bundled Bons and Furious could not be kept off a shared method and the game stopped at launch unless another mod brought the library |
 
 ## Code from other projects
 

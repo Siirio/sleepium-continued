@@ -14,7 +14,7 @@ description = '''
 UNOFFICIAL continuation of Sleepium by ha7gawa. Not made or supported by the original author.
 Changed with heavy AI help.
 Do not report problems of this mod to the Sleepium project. Do not install it together with Sleepium.
-Works alone. For terrain drawing install Embium beside it (a file of its own) in place of any other build with the mod id embeddium.
+Needs Embium on the client (a file of its own, downloaded with it) in place of any other build with the mod id embeddium.
 '''
 
 [[dependencies.${mod_id}]]
@@ -26,7 +26,7 @@ side = "BOTH"
 
 [[dependencies.${mod_id}]]
 modId = "embeddium"
-mandatory = false
+mandatory = ${embium_mandatory}
 versionRange = "${embeddium_version_range}"
 ordering = "NONE"
 side = "CLIENT"

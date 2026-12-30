@@ -36,8 +36,8 @@ Only partly inside (the original does more, and using both together was not test
 
 ## What to install
 
-- The chunk renderer and settings screen, optional: [Embium](https://github.com/Siirio/embium). With it you can skip a
-  few more mods, see its list
+- [Embium](https://github.com/Siirio/embium), required on the client: the chunk renderer and settings screen. With it
+  you can skip a few more mods, see its list
 - Do not install the original Sleepium or OptiFine beside it
 - For shaders use Emberlens in place of Oculus. Both have the mod id `oculus`, so only one of them fits
 - Work well beside it: ModernFix, FerriteCore, C2ME (c2meforge), Entity Culling
@@ -58,7 +58,7 @@ The jar is in `build/libs`. Some mods are compiled against and never shipped, so
 Put in `libs/compat/`: MixinSquared 0.3.6-beta.1 and the mods that `src/main/java/dev/lull/merged/compat/mixin` hooks
 into (one folder there per mod).
 
-The release jar also carries two unchanged jars from `libs/bundled/`: Radium 0.15.0 and
+The release jar also carries three unchanged jars from `libs/bundled/`: mixinsquared-forge 0.3.6-beta.1, Radium 0.15.0 and
 [Bons and Furious 1.1.4](https://github.com/BonsUnleashed/bons-and-furious/releases/tag/v1.1.4).
 
 ## License

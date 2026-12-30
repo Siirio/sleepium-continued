@@ -77,6 +77,8 @@ public final class SleepMod {
         });
         if (FMLEnvironment.dist.isClient()) {
             dev.lull.ui.SleepUi.register(gameBus);   // the settings screen (mod list, Options)
+            gameBus.addListener(EventPriority.NORMAL, false, net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingIn.class,
+                    dev.lull.ui.OverlapNotice::onLogin);
             // the render cache's frame budget (1.21.1: RenderFrameEvent.Pre; Forge 1.20.1: RenderTickEvent START)
             gameBus.addListener(EventPriority.HIGHEST, false, TickEvent.RenderTickEvent.class, e -> {
                 if (e.phase != TickEvent.Phase.START) return;

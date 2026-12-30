@@ -808,5 +808,7 @@
   "sleepium.opt.compat.trials.skipEmptyCrafterLookup": "Крафтер Trials: без поиска когда пуст",
   "sleepium.opt.compat.farmandcharm.skipEmptySiloLookup": "Силос: пустые слоты без поиска рецепта",
   "sleepium.opt.compat.nostructureoverlap.indexPlacedStructures": "Перекрытие структур: проверка по индексу",
-  "sleepium.opt.compat.primal.skipUnchangedConchPet": "Primal: питомцы раковины только при смене"
+  "sleepium.opt.compat.primal.skipUnchangedConchPet": "Primal: питомцы раковины только при смене",
+  "sleepium.overlap.found": "Найдены моды оптимизации, работу которых уже делает %s:",
+  "sleepium.overlap.advice": "Советуем их выключить для стабильной производительности."
 }

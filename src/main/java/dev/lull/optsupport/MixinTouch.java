@@ -844,7 +844,10 @@ public final class MixinTouch {
                 if (p instanceof Collection<?> c) for (Object o : c) if (o instanceof IMixinInfo mi) mixins.add(mi);
             }
             for (IMixinInfo mi : mixins) {
-                if (mi.getClassName().startsWith("dev.lull.") || mi.getClassName().startsWith("dev.probe.")) continue;   // (the engine's and its framework's)
+                // the engine's and its framework's; and a bundled Bons mixin that will be cancelled: it is still pending here,
+                // MixinSquared removes it only when the class is applied
+                if (mi.getClassName().startsWith("dev.lull.") || mi.getClassName().startsWith("dev.probe.")
+                        || BonsArbiter.noConflict(mi.getClassName())) continue;
                 REFMAP.set(refMapper(mi.getConfig(), mi.getClassRef()));
                 try {
                     collect(mi, out);

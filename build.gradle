@@ -88,10 +88,11 @@ def bundledRadium = file('libs/bundled/sleepium/bundled/radium/0.15.0/radium-0.1
 repositories {
     exclusiveContent {
         forRepository { maven { url = file('libs/bundled') } }
-        filter { includeGroup 'sleepium.bundled' }
+        filter { includeGroup 'sleepium.bundled'; includeGroup 'com.github.bawnorton.mixinsquared' }
     }
 }
 
+def bundledSquared = file('libs/bundled/com/github/bawnorton/mixinsquared/mixinsquared-forge/0.3.6-beta.1/mixinsquared-forge-0.3.6-beta.1.jar')
 def bundledBons = file('libs/bundled/sleepium/bundled/bons_and_furious/1.1.4/bons_and_furious-1.1.4.jar')
 dependencies { unitLogging 'org.slf4j:slf4j-api:2.0.9' }
 tasks.register('unitBench', JavaExec) {
@@ -227,6 +228,10 @@ dependencies {
     // MixinExtras (WrapOperation, WrapMethod...): bundled, Forge 1.20.1 does not ship it
     compileOnly(annotationProcessor('io.github.llamalad7:mixinextras-common:0.4.1'))
     implementation(jarJar('io.github.llamalad7:mixinextras-forge:0.4.1'))
+    // MixinSquared (MIT, NOTICE.md), unchanged inside the jar under its own Maven name, so Forge keeps one copy when
+    // other mods bring it too. Without it BonsCanceller never runs and the game stops at launch
+    if (!bundledSquared.exists()) throw new GradleException("missing ${bundledSquared}")
+    jarJar('com.github.bawnorton.mixinsquared:mixinsquared-forge') { version { strictly '[0.3.6-beta.1,)'; prefer '0.3.6-beta.1' } }
     // Radium (LGPL-3.0, NOTICE.md) travels unchanged inside the jar, so it need not be installed. The jar is not in the
     // repository: put it where bundledRadium points. Forge runs only the newest "radium" when the player also has one.
     if (bundledRadium.exists()) {
@@ -252,6 +257,8 @@ dependencies {
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     var replaceProperties = [
+            // the released jar needs Embium on the client; the dev client of the test tools runs without it
+            embium_mandatory       : !gradle.startParameter.taskNames.any { it.endsWith('runClient') },
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
             forge_version          : forge_version,

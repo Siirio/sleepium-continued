@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>com.github.bawnorton.mixinsquared</groupId>
+  <artifactId>mixinsquared-forge</artifactId>
+  <versioning>
+    <latest>0.3.6-beta.1</latest>
+    <release>0.3.6-beta.1</release>
+    <versions><version>0.3.6-beta.1</version></versions>
+  </versioning>
+</metadata>

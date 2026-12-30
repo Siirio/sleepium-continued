@@ -827,5 +827,7 @@
   "sleepium.opt.compat.trials.skipEmptyCrafterLookup": "Trials crafter: no search when empty",
   "sleepium.opt.compat.farmandcharm.skipEmptySiloLookup": "Silo: empty slots skip recipe search",
   "sleepium.opt.compat.nostructureoverlap.indexPlacedStructures": "Structure overlap: indexed test",
-  "sleepium.opt.compat.primal.skipUnchangedConchPet": "Primal: conch pets saved only on change"
+  "sleepium.opt.compat.primal.skipUnchangedConchPet": "Primal: conch pets saved only on change",
+  "sleepium.overlap.found": "Installed optimization mods whose work is already done by %s:",
+  "sleepium.overlap.advice": "We advise turning them off for stable performance."
 }
